@@ -17,6 +17,7 @@ import { getDefaultLogger } from '@libs/logger';
 import { secretLabel } from '../utils/secretLabel';
 import type { Connection } from '../connections/types';
 import type { WantedPlugin } from '../pluginInstall/sync';
+import { RETRY_BACKOFF_CAP_MS, RETRY_BACKOFF_FIRST_MS, RETRY_JITTER_MS } from './adminCallDeadline';
 const logger = getDefaultLogger();
 
 /** A package is up to 20 MB, so ~27 MB as base64: more than the request timeout allows for. */
@@ -129,6 +130,8 @@ export interface ApiKeyValidationData {
   metadata: {
     isActive: boolean;
     lastUsed: string;
+    /** When the key expires (ISO UTC), or null when it never does; a cached answer ends there. */
+    expiresAt?: string | null;
   };
   entitlement?: EntitlementBlock;
   user?: UserBlock;
@@ -157,7 +160,8 @@ export interface AwsCredentialValidationData {
   metadata: {
     isActive: boolean;
     lastUsed: string;
-    expiresAt?: string;
+    /** When the credential expires (ISO UTC), or null when it never does; a cached answer ends there. */
+    expiresAt?: string | null;
   };
   entitlement?: EntitlementBlock;
   user?: UserBlock;
@@ -663,8 +667,8 @@ export class AdminServiceClient {
 
   private calculateRetryDelay(attempt: number): number {
     // Exponential backoff with jitter
-    const baseDelay = Math.min(1000 * Math.pow(2, attempt - 1), 10000);
-    const jitter = Math.random() * 1000;
+    const baseDelay = Math.min(RETRY_BACKOFF_FIRST_MS * Math.pow(2, attempt - 1), RETRY_BACKOFF_CAP_MS);
+    const jitter = Math.random() * RETRY_JITTER_MS;
     return Math.floor(baseDelay + jitter);
   }
 

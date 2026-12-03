@@ -14,6 +14,8 @@ import { getCachedUnifiedAuthConfig } from '../config/unifiedAuthConfig';
 import { UnifiedValidationResponse, ApiKeyValidationData, AwsCredentialValidationData } from '../clients/adminServiceClient';
 import { ValkeyDistributedCacheAdapter } from './valkeyDistributedCacheAdapter';
 import { secretLabel } from '../utils/secretLabel';
+import { invalidationRepeatDelayMs, RepeatScheduler } from './invalidationRepeat';
+import { readCredentialExpiry } from '../utils/credentialExpiry';
 import { getDefaultLogger } from '@libs/logger';
 const logger = getDefaultLogger();
 
@@ -24,6 +26,11 @@ const logger = getDefaultLogger();
  * before it is matched against local keys (see clearByPattern).
  */
 export const VALKEY_CACHE_KEY_PREFIX = 'unified-cache:';
+
+/** The credential's expiry from a validation answer (`data.metadata.expiresAt`): ms, or null (none that counts; see utils/credentialExpiry.ts). */
+function credentialExpiry(response: UnifiedValidationResponse): number | null {
+  return readCredentialExpiry((response?.data as { metadata?: { expiresAt?: unknown } } | undefined)?.metadata?.expiresAt);
+}
 
 /** HKDF salt/info for the per-credential key that encrypts a cached validation payload. */
 const ENTRY_KEY_SALT = 'sail-proxy unified validation cache';
@@ -55,6 +62,7 @@ export interface UnifiedCacheConfiguration extends CacheConfiguration {
   prioritizeAdminService: boolean; // Whether to prefer admin service data over local validation
   enableCrossValidation: boolean; // Enable cross-validation between admin service and local validation
   encryptTokenData: boolean; // Whether to encrypt token validation responses
+  invalidationRepeatDelayMs?: number; // The delay of an invalidation's repeat (invalidationRepeat.ts); tests only
 }
 
 // Extended metrics
@@ -80,6 +88,14 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
   private unifiedCache: Map<string, UnifiedCacheEntry> = new Map(); // Separate cache for unified tokens
   private valkeyAdapter: ValkeyDistributedCacheAdapter | null = null;
   private authConfig = getCachedUnifiedAuthConfig();
+  /**
+   * Counts the invalidations processed (clearByCredentialId, clearByPattern, deleteUnifiedToken,
+   * clearUnifiedTokens). A validation reads it before it asks the admin and passes it to
+   * setUnifiedToken, which keeps the answer only when no invalidation was processed in between.
+   */
+  private generation = 0;
+  /** Each invalidation once more, after an in-flight validation of another replica can have ended. */
+  private repeats: RepeatScheduler;
 
   constructor(config?: Partial<UnifiedCacheConfiguration>) {
     // Get auth config first
@@ -111,6 +127,7 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
       encryptTokenData: authConfig.encryptSecrets,
       ...config
     } as UnifiedCacheConfiguration;
+    this.repeats = new RepeatScheduler(this.unifiedConfig.invalidationRepeatDelayMs ?? (() => invalidationRepeatDelayMs(authConfig)));
 
     // Initialize unified metrics
     this.unifiedMetrics = {
@@ -158,16 +175,31 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
       ttl?: number;
       priority?: 'high' | 'medium' | 'low';
       source?: 'admin_service' | 'local_validation' | 'fallback';
+      generation?: number;
     }
   ): Promise<void> {
     if (!this.unifiedConfig.unifiedAuthEnabled) {
       logger.debug('UnifiedValidationCache', 'Unified auth disabled, skipping unified token cache');
       return;
     }
+    // An invalidation was processed while this answer was being fetched: it may be the state before the change.
+    if (options?.generation !== undefined && options.generation !== this.generation) {
+      logger.debug('UnifiedValidationCache', 'Answer of a validation that started before an invalidation, not cached');
+      return;
+    }
 
     const startTime = Date.now();
     const cacheKey = this.generateUnifiedCacheKey(tokenOrKey, response.authType);
-    const ttl = options?.ttl || this.getTokenTTL(response.authType, options?.source);
+    let ttl = options?.ttl || this.getTokenTTL(response.authType, options?.source);
+    // Never past the credential's own expiry; an answer for an expired credential is not kept.
+    const expiry = credentialExpiry(response);
+    if (expiry !== null) {
+      if (expiry <= startTime) {
+        logger.debug('UnifiedValidationCache', 'Answer for a credential at or past its expiry, not cached');
+        return;
+      }
+      ttl = Math.min(ttl, expiry - startTime);
+    }
     // Every payload is encrypted when enabled: the email, keyId and entitlement are as worth
     // protecting in ValKey as a secret would be, and a key-name sniff cannot tell them apart.
     const shouldEncrypt = this.unifiedConfig.encryptTokenData;
@@ -183,8 +215,8 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
 
       const entry: UnifiedCacheEntry = {
         data: processedData,
-        timestamp: Date.now(),
-        expiresAt: Date.now() + ttl,
+        timestamp: startTime,
+        expiresAt: startTime + ttl,
         encrypted: shouldEncrypt,
         accessCount: 0,
         lastAccessed: Date.now(),
@@ -204,7 +236,8 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
       // Store in distributed cache if enabled
       if (this.valkeyAdapter) {
         try {
-          await this.valkeyAdapter.set(cacheKey, entry, Math.floor(ttl / 1000));
+          // Whole seconds, at least one; the entry's own expiresAt still ends it to the millisecond.
+          await this.valkeyAdapter.set(cacheKey, entry, Math.max(1, Math.ceil(ttl / 1000)));
         } catch (error) {
           logger.warn('UnifiedValidationCache', 'Failed to store in Valkey, continuing with local cache', {
             error: error instanceof Error ? error.message : String(error)
@@ -236,6 +269,11 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
     }
   }
 
+  /** The invalidation count a validation takes before it asks the admin (setUnifiedToken's `generation`). */
+  validationGeneration(): number {
+    return this.generation;
+  }
+
   /**
    * Get unified validation response from cache
    */
@@ -247,6 +285,8 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
 
     const startTime = Date.now();
     const cacheKey = this.generateUnifiedCacheKey(tokenOrKey, authType);
+    // An invalidation processed while the Valkey read runs makes its reply a miss (it may predate the change).
+    const generation = this.generation;
 
     try {
       // Check unified cache first
@@ -257,6 +297,11 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
         // Check distributed cache
         try {
           const distributedEntry = await this.valkeyAdapter.get(cacheKey);
+          if (distributedEntry && generation !== this.generation) {
+            this.unifiedMetrics.unifiedTokenMisses++;
+            this.updateUnifiedMetrics();
+            return null;
+          }
           if (distributedEntry) {
             entry = distributedEntry;
             fromDistributed = true;
@@ -310,6 +355,15 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
         return null;
       }
 
+      // An entry written with a longer lifetime (an older replica) ends at its credential's expiry all the same.
+      const expiry = credentialExpiry(data);
+      if (expiry !== null && expiry <= Date.now()) {
+        this.unifiedCache.delete(cacheKey);
+        this.unifiedMetrics.unifiedTokenMisses++;
+        this.updateUnifiedMetrics();
+        return null;
+      }
+
       // Update cache hit metadata
       if (data.auditInfo) {
         data.auditInfo.cacheHit = true;
@@ -342,6 +396,7 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
    * Delete unified token from cache
    */
   async deleteUnifiedToken(tokenOrKey: string, authType: 'api_key' | 'aws_credential'): Promise<boolean> {
+    this.generation++;
     const cacheKey = this.generateUnifiedCacheKey(tokenOrKey, authType);
 
     try {
@@ -370,6 +425,7 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
    * Clear unified token cache
    */
   async clearUnifiedTokens(): Promise<void> {
+    this.generation++;
     try {
       this.unifiedCache.clear();
       
@@ -582,6 +638,24 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
    * Used by cache invalidation system
    */
   async clearByCredentialId(credentialId: string, authType: 'api_key' | 'aws_credential'): Promise<boolean> {
+    const cleared = await this.clearCredentialNow(credentialId, authType);
+    this.repeats.schedule(`credential:${authType}:${this.hashKey(credentialId)}`,
+      () => this.clearCredentialNow(credentialId, authType), () => this.clearPatternNow(`${VALKEY_CACHE_KEY_PREFIX}*`));
+    return cleared;
+  }
+
+  /**
+   * Forgets every in-process answer (not Valkey's) and moves the generation: the invalidation subscriber
+   * reconnected, and the events published meanwhile are lost. Entries in Valkey cannot be judged from one
+   * replica and are left to their lifetimes.
+   */
+  forgetLocal(): void {
+    this.generation++;
+    this.unifiedCache.clear();
+  }
+
+  private async clearCredentialNow(credentialId: string, authType: 'api_key' | 'aws_credential'): Promise<boolean> {
+    this.generation++;
     let cleared = false;
     
     try {
@@ -627,6 +701,13 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
    * Clear cache entries matching a pattern
    */
   async clearByPattern(pattern: string): Promise<number> {
+    const cleared = await this.clearPatternNow(pattern);
+    this.repeats.schedule(`pattern:${pattern}`, () => this.clearPatternNow(pattern), () => this.clearPatternNow(`${VALKEY_CACHE_KEY_PREFIX}*`));
+    return cleared;
+  }
+
+  private async clearPatternNow(pattern: string): Promise<number> {
+    this.generation++;
     let totalCleared = 0;
     
     try {
@@ -714,6 +795,9 @@ export class UnifiedValidationCache extends EnhancedValidationCache {
    */
   async destroy(): Promise<void> {
     try {
+      // No invalidation repeats after shutdown
+      this.repeats.cancelAll();
+
       // Clear unified cache
       this.unifiedCache.clear();
 

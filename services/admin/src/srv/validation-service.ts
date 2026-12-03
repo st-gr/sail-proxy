@@ -12,14 +12,22 @@ import { policyBlockFor, keyPolicyBlockFor, teamPolicyBlockFor, ToolPolicyBlock 
 import { TeamBlock, TeamRef, CredentialRef, requestTeamFor, wireTeamBlock } from '../services/teamLookups';
 import { decryptSecret } from '../utils/awsSecretCrypto';
 import { isGatewayServiceCaller, verifyGatewayServiceJwt, verificationValidationTokenSecret } from '../utils/gatewayServiceJwt';
+import { processSingleton } from '../utils/processSingleton';
 import { buildConnectionSnapshot } from '../services/connectionSnapshot';
 import { announcePluginsAtBoot } from '../services/pluginsNotifier';
 import { isInstallEnabled, readEnabledVersions, readPackageContent, wantedPlugins } from '../services/pluginStore';
 import { deriveSigningKeys, invalidSigningScopes, SigningKey, SigningScope } from '../services/awsSigningKeys';
 import { overlayForGateway } from '../services/loggingSettings';
+import { hideSecretParamErrors } from '../utils/secretParamErrors';
+import { VALIDATION_SECRET_PARAMS } from './secret-params';
 
 // Import file config service
 const FileConfigService = require('./file-config-service');
+
+/** What a debug line may say about a request's data: each field's length (text) or type, never a value. */
+function fieldShapes(data: Record<string, unknown> | undefined): Record<string, number | string> {
+  return Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v.length : v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v]));
+}
 
 // Initialize logger
 const logger = getDefaultLogger();
@@ -28,6 +36,8 @@ const logger = getDefaultLogger();
 interface CacheEntry<T> {
   result: T;
   timestamp: number;
+  /** The credential's expiry as stored when the answer was cached: a hit past it is a miss. */
+  lifecycle?: { expiresAt?: string | Date | null; neverExpires?: boolean | null };
 }
 
 interface ApiKeyValidationResult {
@@ -49,6 +59,8 @@ interface ApiKeyValidationResult {
     name?: string;
     email?: string;
     lastUsed?: Date;
+    /** The key's expiry; null when it never expires. */
+    expiresAt?: string | Date | null;
     entitlement?: EntitlementBlock;
     user?: UserBlock;
     toolPolicy?: ToolPolicyBlock;
@@ -133,6 +145,15 @@ function refusedCredential(credentialId: string | undefined, authorization?: str
   return credentialId && isGatewayServiceCaller(authorization) ? { credentialId } : {};
 }
 
+/**
+ * The expiry a validation answer carries (`metadata.expiresAt`, the same place as an AWS credential's):
+ * the stored date, null for a credential that never expires. Nothing is published when a key reaches
+ * its date, so this is what lets a cache of the answer end at the expiry.
+ */
+function answerExpiry(row: { expiresAt?: string | Date | null; neverExpires?: boolean | null }): string | Date | null {
+  return row.neverExpires === true ? null : row.expiresAt ?? null;
+}
+
 interface UnifiedValidationResult {
   valid: boolean;
   authType: 'api_key' | 'aws_credential';
@@ -166,6 +187,8 @@ interface ApiKeyValidationData {
   metadata: {
     lastUsed?: Date;
     isActive: boolean;
+    /** The key's expiry; null when it never expires. */
+    expiresAt?: string | Date | null;
   };
   /** The caller's model entitlement; absent when the lookup failed - the gateway reads absence as unrestricted. */
   entitlement?: EntitlementBlock;
@@ -202,7 +225,7 @@ interface AwsCredentialValidationData {
   metadata: {
     lastUsed?: Date;
     isActive: boolean;
-    expiresAt?: Date;
+    expiresAt?: string | Date | null;
   };
   /** The caller's model entitlement; absent when the lookup failed - the gateway reads absence as unrestricted. */
   entitlement?: EntitlementBlock;
@@ -273,6 +296,12 @@ class ValidationService {
     rateLimits: Map<string, any>;
     stats: CacheStats;
   };
+  /**
+   * Counts forgetCredentials calls. A validation that read the database before a change was
+   * committed may finish after the change's invalidation ran; it caches its answer only when no
+   * invalidation ran in between, so it cannot put the old state back for a cache lifetime.
+   */
+  private cacheGeneration = 0;
 
   private cacheConfig: CacheConfig;
   private rateLimitWindows: Map<string, RateLimitWindows>;
@@ -311,6 +340,8 @@ class ValidationService {
 
   init(service: any): void {
     logger.debug('validation-service', 'Registering ValidationService handlers');
+    // A credential refused by cds's type or length check before any handler runs: a fixed text, never the value.
+    service.on('error', (err: any, req: any) => { hideSecretParamErrors(err, VALIDATION_SECRET_PARAMS, req); });
     // Register handlers on the CDS service
     service.on('validateApiKey', this.validateApiKey.bind(this));
     service.on('validateAwsCredentials', this.validateAwsCredentials.bind(this));
@@ -372,9 +403,9 @@ class ValidationService {
     
     // Check cache first
     const cacheKey = `apikey:${key}`;
-    const cached = this.cache.apiKeys.get(cacheKey);
+    const cached = this.freshEntry(this.cache.apiKeys, cacheKey, this.cacheConfig.apiKeyTTL);
     
-    if (cached && Date.now() - cached.timestamp < this.cacheConfig.apiKeyTTL) {
+    if (cached) {
       this.cache.stats.hits++;
       
       // Update last used timestamp asynchronously
@@ -390,6 +421,7 @@ class ValidationService {
     }
     
     this.cache.stats.misses++;
+    const generation = this.cacheGeneration;
     
     // Database lookup
     const SELECT = cds.ql.SELECT.from('sap.llm.gateway.admin.ApiKeys', (k: any) => {
@@ -403,9 +435,11 @@ class ValidationService {
     const results = await cds.run(SELECT);
     
     let validationResult: ApiKeyValidationResult;
+    let lifecycle: CacheEntry<unknown>['lifecycle'];
     
     if (results.length > 0) {
       const keyRecord = results[0];
+      lifecycle = { expiresAt: keyRecord.expiresAt, neverExpires: keyRecord.neverExpires };
 
       if (credentialExpired(keyRecord)) {
         await this.autoLockApiKey(keyRecord.ID, key, keyRecord.expiresAt);
@@ -437,6 +471,7 @@ class ValidationService {
           name: keyRecord.name,
           email: keyRecord.email,
           lastUsed: keyRecord.lastUsed,
+          expiresAt: answerExpiry(keyRecord),
           entitlement: await this.entitlementBlock(keyRecord.email, team),
           user: await this.userBlock(keyRecord.email),
           team: await this.teamBlock(team),
@@ -461,11 +496,15 @@ class ValidationService {
       });
     }
     
-    // Cache the result
-    this.cache.apiKeys.set(cacheKey, {
-      result: validationResult,
-      timestamp: Date.now()
-    });
+    // Cache the result, unless an invalidation ran while the database was read (the answer may be
+    // the state before the change)
+    if (generation === this.cacheGeneration) {
+      this.cache.apiKeys.set(cacheKey, {
+        result: validationResult,
+        timestamp: Date.now(),
+        lifecycle
+      });
+    }
     
     // Cleanup cache if too large
     if (this.cache.apiKeys.size > this.cacheConfig.maxCacheSize) {
@@ -596,6 +635,7 @@ class ValidationService {
     keyId: string | null;
     permissions: string[];
     rateLimits: any;
+    metadata: { expiresAt: string | Date | null };
   }>> {
     const { keys } = req.data;
     
@@ -615,7 +655,8 @@ class ValidationService {
         valid: result.valid,
         keyId: result.keyId,
         permissions: result.permissions,
-        rateLimits: result.rateLimits
+        rateLimits: result.rateLimits,
+        metadata: { expiresAt: result.metadata?.expiresAt ?? null }
       });
     }
     
@@ -986,6 +1027,33 @@ class ValidationService {
   // Helper Methods
   // ========================================
 
+  /**
+   * Drops the cached validations of these credentials (all of them with `everyone`), and makes a
+   * validation that is reading the database right now not cache its answer (cacheGeneration).
+   * services/credentialInvalidation.ts calls it once the change is committed.
+   */
+  forgetCredentials(keys: string[], accessKeyIds: string[], everyone = false): void {
+    this.cacheGeneration++;
+    if (everyone) {
+      this.cache.apiKeys.clear();
+      this.cache.awsCredentials.clear();
+      return;
+    }
+    for (const key of keys) { this.cache.apiKeys.delete(`apikey:${key}`); this.cache.apiKeys.delete(`unified_apikey:${key}`); }
+    for (const id of accessKeyIds) { this.cache.awsCredentials.delete(`aws:${id}`); this.cache.awsCredentials.delete(`unified_aws:${id}`); }
+  }
+
+  /** The cached entry while it is within its lifetime and the credential is not past its expiry; a stale one is dropped. */
+  private freshEntry<T>(cache: Map<string, CacheEntry<T>>, cacheKey: string, ttl: number): CacheEntry<T> | undefined {
+    const entry = cache.get(cacheKey);
+    if (!entry || Date.now() - entry.timestamp >= ttl) return undefined;
+    if (entry.lifecycle && credentialExpired(entry.lifecycle)) {
+      cache.delete(cacheKey);
+      return undefined;
+    }
+    return entry;
+  }
+
   private cleanupCache(): void {
     const now = Date.now();
     
@@ -1311,7 +1379,7 @@ class ValidationService {
     expiresAt: number;
     requestId: string;
   }> {
-    logger.debug('validation-service', 'createValidationToken called', req.data);
+    logger.debug('validation-service', 'createValidationToken called', fieldShapes(req.data));
     const { accessKeyId, signature, clientIp, method, endpoint, headers } = req.data;
     
     try {
@@ -1530,7 +1598,7 @@ class ValidationService {
     expiresAt: number;
     requestId: string;
   }> {
-    logger.debug('validation-service', 'createUnifiedValidationToken called', req.data);
+    logger.debug('validation-service', 'createUnifiedValidationToken called', fieldShapes(req.data));
     const { authType, identifier, clientIp, userAgent, method, endpoint, headers, signature, signingScopes } = req.data;
     
     try {
@@ -1743,9 +1811,9 @@ class ValidationService {
     
     // Check cache first
     const cacheKey = `unified_apikey:${apiKey}`;
-    const cached = this.cache.apiKeys.get(cacheKey);
+    const cached = this.freshEntry(this.cache.apiKeys, cacheKey, this.cacheConfig.apiKeyTTL);
     
-    if (cached && Date.now() - cached.timestamp < this.cacheConfig.apiKeyTTL) {
+    if (cached) {
       this.cache.stats.hits++;
       logger.debug('validation-service', 'API key validation cache hit');
       
@@ -1764,6 +1832,7 @@ class ValidationService {
     // Cache miss - query database
     this.cache.stats.misses++;
     logger.debug('validation-service', 'API key validation cache miss, querying database');
+    const generation = this.cacheGeneration;
     
     const SELECT = cds.ql.SELECT.from('sap.llm.gateway.admin.ApiKeys')
       .where({ key: apiKey, isActive: true });
@@ -1812,7 +1881,8 @@ class ValidationService {
       rateLimits: await credentialRateLimits(cds.db, { apiKeyId: keyData.ID }),
       metadata: {
         lastUsed: keyData.lastUsed,
-        isActive: keyData.isActive
+        isActive: keyData.isActive,
+        expiresAt: answerExpiry(keyData)
       },
       // Cached with the rest of the data, so the cache-hit response carries it too; the gateway's
       // cache invalidation on a catalog change is what keeps it fresh.
@@ -1824,11 +1894,15 @@ class ValidationService {
       keyToolPolicy: await this.keyToolPolicyBlock(keyData.ID)
     };
     
-    // Cache the result
-    this.cache.apiKeys.set(cacheKey, {
-      result: validationData as any,
-      timestamp: Date.now()
-    });
+    // Cache the result, unless an invalidation ran while the database was read (the answer may be
+    // the state before the change)
+    if (generation === this.cacheGeneration) {
+      this.cache.apiKeys.set(cacheKey, {
+        result: validationData as any,
+        timestamp: Date.now(),
+        lifecycle: { expiresAt: keyData.expiresAt, neverExpires: keyData.neverExpires }
+      });
+    }
     
     // Update last used timestamp
     this.updateLastUsed('ApiKeys', keyData.ID);
@@ -1865,9 +1939,9 @@ class ValidationService {
     
     // Check cache first
     const cacheKey = `unified_aws:${accessKeyId}`;
-    const cached = this.cache.awsCredentials.get(cacheKey);
+    const cached = this.freshEntry(this.cache.awsCredentials, cacheKey, this.cacheConfig.awsCredentialTTL);
     
-    if (cached && Date.now() - cached.timestamp < this.cacheConfig.awsCredentialTTL) {
+    if (cached) {
       this.cache.stats.hits++;
       logger.debug('validation-service', 'AWS credential validation cache hit');
 
@@ -1909,6 +1983,7 @@ class ValidationService {
     // Cache miss - query database
     this.cache.stats.misses++;
     logger.debug('validation-service', 'AWS credential validation cache miss, querying database');
+    const generation = this.cacheGeneration;
     
     let credentials;
     try {
@@ -1984,7 +2059,7 @@ class ValidationService {
       metadata: {
         lastUsed: credential.lastUsed,
         isActive: credential.isActive,
-        expiresAt: credential.expiresAt
+        expiresAt: answerExpiry(credential)
       },
       entitlement: await this.entitlementBlock(credential.email || credential.userId, team),
       user: await this.userBlock(credential.email || credential.userId),
@@ -2002,11 +2077,15 @@ class ValidationService {
       }
     }
     
-    // Cache the result without signing keys (they are derived per request)
-    this.cache.awsCredentials.set(cacheKey, {
-      result: validationData as any,
-      timestamp: Date.now()
-    });
+    // Cache the result without signing keys (they are derived per request), unless an invalidation
+    // ran while the database was read
+    if (generation === this.cacheGeneration) {
+      this.cache.awsCredentials.set(cacheKey, {
+        result: validationData as any,
+        timestamp: Date.now(),
+        lifecycle: { expiresAt: credential.expiresAt, neverExpires: credential.neverExpires }
+      });
+    }
     
     // Update last used timestamp
     this.updateLastUsed('AwsCredentials', credential.ID);
@@ -2192,8 +2271,10 @@ class ValidationService {
   }
 }
 
-// Export the service class
-const validationService = new ValidationService();
+// One instance per process: CAP serves this module from dist/srv in the image, while
+// services/credentialInvalidation.ts reaches a second copy of it (utils/processSingleton.ts). Both
+// copies must hand out the instance whose caches answer the gateway.
+const validationService: ValidationService = processSingleton('validationService', () => new ValidationService());
 
 // Initialize with CDS service when module is loaded
 module.exports = (srv: any) => {

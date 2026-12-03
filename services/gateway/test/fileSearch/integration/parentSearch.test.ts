@@ -272,7 +272,7 @@ d('the lexical arm on a realistic table reads indexes (requires FILE_SEARCH_TEST
          CROSS JOIN LATERAL generate_series(0, CASE WHEN s = 0 THEN 19999 ELSE 1499 END) AS o
          CROSS JOIN LATERAL (SELECT CASE WHEN s = 0 AND o % 3 = 0
                                          THEN 'Guide > Part ' || (o / 10) || E'\\n' || 'zebra context ' || (o % 50) END AS ctx) c`);
-    await pool.query('ANALYZE');
+    await fixture.analyze();
   }, 120_000);
 
   afterAll(async () => {

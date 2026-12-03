@@ -74,10 +74,12 @@ LABEL org.opencontainers.image.source="https://github.com/st-gr/sail-proxy" \
       org.opencontainers.image.licenses="AGPL-3.0" \
       org.opencontainers.image.description="SAIL-Proxy Ollama adapter — local model integration service"
 
-# libssl3/libcrypto3: node:24-alpine can lag Alpine's OpenSSL security releases (on node:20-alpine,
-# 0.10.0 shipped 3.5.6 with CVE-2026-14456 and CVE-2026-45447, both HIGH, fixed in 3.5.8). Upgrading them here
-# takes the fix whenever the base image has not caught up yet.
-RUN apk upgrade --no-cache libssl3 libcrypto3
+# apk upgrade: node:24-alpine can lag Alpine's security releases (on node:20-alpine, 0.10.0 shipped OpenSSL
+# 3.5.6 with CVE-2026-14456 and CVE-2026-45447, both HIGH; on 2026-12-02 the tag still had busybox 1.37.0-r31
+# with CVE-2026-140044, HIGH, fixed in r32). A named list missed each new package, so every Alpine package
+# goes to the current release of the image's Alpine branch. Node is not an Alpine package here and keeps
+# the base image's version.
+RUN apk upgrade --no-cache
 
 WORKDIR /usr/src/app
 

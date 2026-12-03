@@ -3,121 +3,121 @@
     {
       "method": "get",
       "path": "/api/admin/api-config",
-      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route.",
+      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway configuration (api_config.json)",
-      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode",
+      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode; refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "patch",
       "path": "/api/admin/api-config",
-      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route.",
+      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway configuration (api_config.json)",
-      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode",
+      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode; refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "put",
       "path": "/api/admin/api-config",
-      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route.",
+      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway configuration (api_config.json)",
-      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode",
+      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode; refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "get",
       "path": "/api/admin/api-config/deployment-status",
-      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route.",
+      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway configuration (api_config.json)",
-      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode",
+      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode; refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "delete",
       "path": "/api/admin/api-config/rate-limits",
-      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route.",
+      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway configuration (api_config.json)",
-      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode",
+      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode; refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "get",
       "path": "/api/admin/api-config/rate-limits",
-      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route.",
+      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway configuration (api_config.json)",
-      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode",
+      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode; refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "post",
       "path": "/api/admin/api-config/reset",
-      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route.",
+      "reason": "Gateway configuration. Reachable only with the ADMIN_TO_GATEWAY service key (config:read/write, libs/service-auth/service-keys.ts) or, in standalone mode, by an operator without a credential (the npm launcher prints it as the configuration URL). No client and no service calls it: the admin serves its own /api/api-config (services/admin/src/srv/config-rest-api.ts) and does not proxy to this route. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway configuration (api_config.json)",
-      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode",
+      "credential": "ADMIN_TO_GATEWAY service key; none in standalone mode; refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "get",
       "path": "/api/admin/api-keys",
-      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway API key store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "post",
       "path": "/api/admin/api-keys",
-      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway API key store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "post",
       "path": "/api/admin/api-keys/revoke-by-email",
-      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway API key store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "get",
       "path": "/api/admin/api-keys/{id}",
-      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway API key store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "patch",
       "path": "/api/admin/api-keys/{id}",
-      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway API key store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "patch",
       "path": "/api/admin/api-keys/{key}/revoke",
-      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator key management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/apikey.ts, src/utils/api-key-manager.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway API key store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "get",
       "path": "/api/admin/connections/{id}/models",
-      "reason": "The admin service's Connections client (services/admin/src/services/gatewayConnectionsClient.ts) with the ADMIN_TO_GATEWAY service key (connections:read): the connection test and the upstream model list for the Connections app. The gateway calls the provider with the decrypted credential; answers carry a reason code, never the provider's text. Not mounted in standalone mode.",
+      "reason": "The admin service's Connections client (services/admin/src/services/gatewayConnectionsClient.ts) with the ADMIN_TO_GATEWAY service key (connections:read): the connection test and the upstream model list for the Connections app. The gateway calls the provider with the decrypted credential; answers carry a reason code, never the provider's text. In standalone mode the route serves the standalone caller only (gatewayStandaloneOnlyAuth); `sail-proxy connection models` calls it there. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes.",
       "upstream": "The Connection's provider (Azure OpenAI, OpenAI)",
-      "credential": "ADMIN_TO_GATEWAY service key; not mounted in standalone mode",
+      "credential": "ADMIN_TO_GATEWAY service key; in standalone mode none (standalone caller only); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "post",
       "path": "/api/admin/connections/{id}/test",
-      "reason": "The admin service's Connections client (services/admin/src/services/gatewayConnectionsClient.ts) with the ADMIN_TO_GATEWAY service key (connections:read): the connection test and the upstream model list for the Connections app. The gateway calls the provider with the decrypted credential; answers carry a reason code, never the provider's text. Not mounted in standalone mode.",
+      "reason": "The admin service's Connections client (services/admin/src/services/gatewayConnectionsClient.ts) with the ADMIN_TO_GATEWAY service key (connections:read): the connection test and the upstream model list for the Connections app. The gateway calls the provider with the decrypted credential; answers carry a reason code, never the provider's text. In standalone mode the route serves the standalone caller only (gatewayStandaloneOnlyAuth); `sail-proxy connection test` calls it there. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes.",
       "upstream": "The Connection's provider (Azure OpenAI, OpenAI)",
-      "credential": "ADMIN_TO_GATEWAY service key; not mounted in standalone mode",
+      "credential": "ADMIN_TO_GATEWAY service key; in standalone mode none (standalone caller only); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
@@ -667,33 +667,33 @@
     {
       "method": "get",
       "path": "/aws/api-keys",
-      "reason": "Operator AWS credential management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/awscred.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator AWS credential management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/awscred.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway AWS credential store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "post",
       "path": "/aws/api-keys",
-      "reason": "Operator AWS credential management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/awscred.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator AWS credential management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/awscred.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway AWS credential store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "patch",
       "path": "/aws/api-keys/set-keys",
-      "reason": "Operator AWS credential management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/awscred.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator AWS credential management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/awscred.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway AWS credential store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {
       "method": "delete",
       "path": "/aws/api-keys/{accessKeyId}",
-      "reason": "Operator AWS credential management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/awscred.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode.",
+      "reason": "Operator AWS credential management. Called only by the npm launcher (npm-dist/sail-proxy src/commands/server.ts, src/commands/awscred.ts); gatewayStandaloneOnlyAuth answers 403 outside standalone mode. A request from a web page (an Origin header, a Sec-Fetch-Site header other than none, or in standalone mode a Host that is not localhost, 127.0.0.1 or [::1]) is refused with 403 in both modes, and no CORS headers are sent.",
       "upstream": "Gateway AWS credential store",
-      "credential": "None; served in standalone mode only (403 otherwise)",
+      "credential": "None; served in standalone mode only (403 otherwise); refused with 403 for a request from a web page",
       "section": "Administration"
     },
     {

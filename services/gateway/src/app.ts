@@ -25,7 +25,7 @@ import awsCredentialsRoutes from './routes/awsCredentialsRoutes';
 import apiKeyRoutes from './routes/apiKeyRoutes';
 import configRoutes from './routes/configRoutes';
 import { mountDeploymentRoutes } from './routes/deploymentRoutes';
-import { mountConnectionAdminRoutes } from './routes/connectionAdminRoutes';
+import { CONNECTIONS_ADMIN_PATH, mountConnectionAdminRoutes } from './routes/connectionAdminRoutes';
 import { mountGroundingRoutes } from './routes/groundingRoutes';
 import openRouterRoutes from './routes/openRouterRoutes';
 import errorHandler from './middlewares/errorHandler';
@@ -61,6 +61,18 @@ export function requestContextMiddleware(req: express.Request, _res: express.Res
  * Builds the Express app: every middleware and route mount, in order, without
  * listening or starting any worker. index.ts owns start-up and shutdown.
  */
+/** The npm install's own admin routes: API keys, AWS credentials, the configuration (no authentication in standalone). */
+const LOCAL_ADMIN_PATHS = ['/api/admin/api-keys', '/api/admin/api-config', '/aws/api-keys'];
+
+/**
+ * The admin routes no browser may use (middlewares/noBrowserRequests.ts), and below, in any case:
+ * Express matches a mount without regard to case.
+ */
+function isNoBrowserAdminPath(path: string): boolean {
+  const lower = path.toLowerCase();
+  return [CONNECTIONS_ADMIN_PATH, ...LOCAL_ADMIN_PATHS].some((p) => lower === p || lower.startsWith(`${p}/`));
+}
+
 export function createApp(config: ConfigOptions): { app: express.Express; deploymentsMounted: boolean; groundingMounted: boolean } {
   const app = express();
 
@@ -92,8 +104,13 @@ export function createApp(config: ConfigOptions): { app: express.Express; deploy
   // The SAP AI Core tenant serving this request, for its usage event
   app.use(sapTenantMiddleware);
 
-  // CORS middleware
+  // CORS middleware; the admin routes (API keys, AWS credentials, configuration, Connections) answer no
+  // browser at all (middlewares/noBrowserRequests.ts)
   app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (isNoBrowserAdminPath(req.path)) {
+      next();
+      return;
+    }
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, x-api-key');

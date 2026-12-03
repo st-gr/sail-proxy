@@ -12,11 +12,10 @@ import { usageSummary } from '../services/usageSummaryService';
 import { LIMIT_FIELDS, validateConstraints, defaultText, effectiveLimitText } from '../services/quotaLimits';
 import { criticality } from '../services/quotaCriticality';
 import { credentialRateLimitsFor, setCredentialRateLimits, RateLimitTarget } from '../services/rateLimitsService';
-import { invalidateForEmails, clearLocalValidationCache } from '../services/credentialInvalidation';
+import { invalidateForEmails, invalidateCredentials } from '../services/credentialInvalidation';
 import { recordAuditEvent } from '../services/auditEventService';
 import { clientContext } from '../utils/clientIp';
 import { isAdminRole } from '../services/modelEntitlementService';
-import { cacheInvalidationService } from '../services/cacheInvalidationService';
 import { applyQueryOptions } from './odataInMemory';
 import { republishAllTeams } from '../services/teamQuotaService';
 import { policyBlockFor } from '../services/toolPolicyService';
@@ -407,10 +406,7 @@ export function registerUserHandlers(service: any): void {
       .where(entity === 'ApiKeys' ? { apiKey_ID: ID } : { awsCredential_ID: ID }));
     if (!existing) for (const f of ['requestsPerMinute', 'requestsPerHour', 'requestsPerDay'] as const) if (values[f] === undefined) values[f] = null;
     const stored = await setCredentialRateLimits(cds, target, values);
-    try {
-      if (entity === 'ApiKeys') { await cacheInvalidationService.invalidateApiKey(row.key, 'manual', `rate-limits-${Date.now()}`); clearLocalValidationCache([row.key], []); }
-      else { await cacheInvalidationService.invalidateAwsCredential(row.accessKeyId, 'manual', `rate-limits-${Date.now()}`); clearLocalValidationCache([], [row.accessKeyId]); }
-    } catch (e) { logger.warn('AdminService/Users', `rate-limit cache invalidation failed: ${e instanceof Error ? e.message : String(e)}`); }
+    await invalidateCredentials(entity === 'ApiKeys' ? { apiKeys: [row.key] } : { accessKeyIds: [row.accessKeyId] }, 'manual', `rate-limits-${Date.now()}`);
     await recordAuditEvent({ actorId: actor(req), actorType: isAdminRole(roles(req)) ? 'admin_user' : 'user', action: `${entity === 'ApiKeys' ? 'api_key' : 'aws_credential'}.rate_limits`, resourceType: entity === 'ApiKeys' ? 'ApiKey' : 'AwsCredential', resourceId: ID, outcome: 'success', severity: 'low', ...clientContext(req), details: JSON.stringify(values) });
     return stored;
   };

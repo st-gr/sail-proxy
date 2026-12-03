@@ -70,5 +70,125 @@
     "package": "minimatch",
     "reason": "Moderate, fixed only in minimatch 11 (a major). The production audit's only path is services/admin > @cap-js/postgres > @sap/cds-dk > eslint > minimatch 10.2.6 (cds-dk is a peer of @cap-js/postgres); the admin production stage installs with auto-install-peers=false, so neither cds-dk nor eslint is installed, and the image's tooling guard fails the build if eslint is present (docker/admin.Dockerfile). The other root paths (nodemon, npm-run-all) are dev-only, and npm-dist/sail-proxy/pnpm-lock.yaml carries minimatch only through the package's devDependencies (eslint, @typescript-eslint, copyfiles, rimraf > glob), which a user's install does not get. Not in any image or in what the npm package installs.",
     "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-25mm-r35j-6hgm",
+    "package": "tar",
+    "reason": "Fixed only in tar 8 (>=8.0.0), a major that needs Node 22 and would sit under the install and UI5 build tooling (node-gyp, node-pre-gyp, cacache, pacote); planned for the next release. tar 7.5.24 is not in the gateway image or the npm package. The admin image carries it as an optional dependency of @sap/cds: checked in the release-candidate admin image on 2026-12-02 that only @sap/cds/lib/utils/tar-lib.js (the framework's packaging helper for its build and deploy commands) and @mapbox/node-pre-gyp (install tooling) can load it, and that no admin or gateway source uses either; the services never extract or parse an archive with it.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-3wwj-8j6r-q339",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-4pf9-5fpx-xmr6",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-6wwr-g865-f46r",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-72fp-85cc-g945",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-98v3-7xjr-fg83",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-ffhw-4r4q-5cwv",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-gvrf-jx37-rjv5",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-hqgx-p3r3-2cfg",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-jmj2-9c5q-vw73",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-mhqm-9wj8-w7r4",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-mpg7-vg3p-wc3m",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-qv2w-fc3h-pm27",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-rgjp-p5j7-w36x",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-wpwg-r92p-fjjh",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-7c32-79xj-j3jp",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.2.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-9hmx-4f52-v64x",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-xm6h-2993-3ch9",
+    "package": "tar",
+    "reason": "Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-p96f-8xj2-g85p",
+    "package": "tar",
+    "reason": "Moderate. Same package, path and reasoning as GHSA-25mm-r35j-6hgm; fixed only in tar >=8.0.0.",
+    "reviewBy": "2026-12-31"
+  },
+  {
+    "id": "GHSA-c859-jr93-m5j4",
+    "package": "minimatch",
+    "reason": "Moderate, fixed in minimatch 11.0.8. Same package, version (10.2.6) and only production-audit path as GHSA-g3hv-75wg-m249 (services/admin > @cap-js/postgres > @sap/cds-dk > eslint, which the admin production stage does not install), and the same reasoning. Checked on 2026-12-02: the 0.13.0 admin image carries minimatch 11.0.9 and no eslint, the gateway image and the npm package carry no minimatch.",
+    "reviewBy": "2026-12-31"
   }
 ]

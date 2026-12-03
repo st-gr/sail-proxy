@@ -95,6 +95,62 @@ kSigning = HMAC(kService, "aws4_request").
   or the local fallback during an admin outage) records `keySource: 'local'` in its cache entry.
   A cache hit is therefore verified with the local key again, never with the admin's.
 
+### Validation caches and invalidation
+
+Three caches hold validation answers. An administrator's change must end all of them at once, on every
+gateway instance, and no answer read before the change may be stored after it.
+
+- **The admin's own cache** (`services/admin/src/srv/validation-service.ts`): API-key answers for
+  5 minutes, AWS answers for 10. The `ValidationService` instance is a process-wide singleton
+  (`src/utils/processSingleton.ts`, kept on `globalThis` under `Symbol.for('sail-proxy.admin.<name>')`):
+  the container image loads `validation-service` from two paths (CAP serves the copy in `dist/srv`, while
+  the symlinked `dist/services/*.js` resolve to the nested compiler output), and with a plain module-level
+  instance the invalidation cleared one copy's cache while the other kept answering. Any new module-level
+  singleton reachable from both paths must go through the same helper
+  (`test/unit/services/admin-module-copies.test.ts`). A `cacheGeneration` counter, raised by every
+  invalidation, keeps a validation that read the database before the invalidation from caching its answer.
+  The admin's cache is per process: the admin is meant to run as one instance.
+- **After the commit** (`src/services/credentialInvalidation.ts`, `afterCommit`): every admin change to
+  credentials, users, policies, entitlements, teams, quota profiles or limits clears the admin's cache and
+  tells the gateways once its transaction has committed, so a validation in between cannot read and cache
+  the old row; a rolled-back change tells nobody. Credentials are matched by their owner the way the
+  validation identifies them: an AWS credential by its e-mail, else (older rows) by its `userId`
+  (`awsOwnedBy`). When the affected credentials cannot be read, the whole admin cache is cleared after the
+  commit. Tests: `test/integration/http/credential-invalidation-order.test.ts`, `-keys`, `-more`,
+  `-identity`.
+- **The expiry in the answer**: every API-key and AWS answer carries `metadata.expiresAt`
+  (`answerExpiry`: the stored date, `null` when the credential never expires).
+- **The gateway's caches**: `services/gateway/src/services/unifiedValidationCache.ts` (memory, and Valkey
+  under `unified-cache:` shared by the replicas) and the SigV4 path's own answers
+  (`middlewares/awsValidationAnswers.ts`, keyed by access key id and signature hash, 5 minutes). Both follow
+  the same rules:
+  - **generation**: every invalidation raises a counter synchronously; a validation takes it before it asks
+    the admin and stores nothing when it changed meanwhile, and a Valkey read that answers after an
+    invalidation is a miss and is not copied into memory;
+  - **expiry**: a cached answer lives at most until the credential's expiry (`utils/credentialExpiry.ts`);
+    an expiry without a zone is read as the earliest instant it can mean (a time as UTC − 14 h, a date as
+    its UTC midnight − 14 h); an answer whose expiry is past is not cached, and an unreadable expiry counts
+    as none;
+  - **delayed repeat**: each invalidation is run once more after `2 × adminCallDeadlineMs + 2 s`
+    (`services/invalidationRepeat.ts`, `clients/adminCallDeadline.ts`; 62 seconds with the default
+    `UNIFIED_AUTH_REQUEST_TIMEOUT_MS` and `UNIFIED_AUTH_MAX_RETRY_ATTEMPTS`, since one admin call can take
+    four attempts of 5 seconds and the back-offs between them, 30 seconds in all, and a validation makes up
+    to two calls in a row). Another replica may write its pre-change answer back into Valkey after the
+    clear; the repeat removes it. Repeats coalesce per scope; past 1,000 pending scopes one repeat of
+    everything replaces them, and that one keeps its first deadline.
+- **Registration and subscription** (`services/validationCacheRegistration.ts`,
+  `libs/cache-invalidation/cacheInvalidationService.ts`): `startCacheInvalidation` registers both caches
+  before it subscribes, so they are registered even when Valkey is down at start. A gateway whose first
+  subscription failed subscribes when the subscriber reports `ready`; that late subscription, and every
+  reconnect after the first `ready`, empty the in-process caches (`forgetLocal`, `forgetAll`), since
+  invalidations may have been missed meanwhile. Valkey entries are left alone.
+- **The publisher deletes too**: the admin, as publisher, deletes the credential's Valkey entry
+  (`unified-cache:unified:apikey:<sha-256>` or `…:token:<sha-256>`) before it publishes the invalidation,
+  so no gateway reads the old answer back from Valkey.
+
+Tests: `services/gateway/test/validation-cache-expiry-and-generation.test.ts`,
+`validation-cache-after-review.test.ts`, `cache-invalidation-subscribe-and-publish.test.ts`.
+
 ## Authorization
 
 The admin service knows two roles, `admin` and `user`; what each may do is described in [Roles](/guide/roles). The admin entities and actions of `services/admin/src/srv/admin-service.cds` declare `@(requires: 'admin')` where only administrators may act; ownership rules for credentials are enforced in the handlers (see the lifecycle rules below). The gateway does not authorize by role: it authenticates the credential and then applies the owner's entitlements, quotas and tool policies.
@@ -143,7 +199,8 @@ first, then rotate it.
 `validateAwsCredentialsByToken` — each of which rejects the credential and auto-locks it
 (`isActive = false`) so a lapsed credential stops being presented rather than failing open. In
 practice this means an expired credential is rejected the next time it is presented on any of these
-routes once any cached validation result for it has lapsed (a few minutes at most); an
+routes: a cached validation answer ends at the credential's expiry (see
+[Validation caches and invalidation](#validation-caches-and-invalidation)); an
 administrator's `isActive`/`expiresAt` change takes effect immediately, since the handlers that make
 it (disable/enable/rotate) broadcast a cache invalidation of their own rather than waiting on a
 validation call to discover the new state. The auto-lock itself is idempotent: only the request that

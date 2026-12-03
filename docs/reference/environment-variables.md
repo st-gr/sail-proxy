@@ -37,6 +37,7 @@ Settings that can change at runtime, such as model substitutions or logging leve
 | `AUTH_URL` | `https://<subdomain>.authentication.<region>.hana.ondemand.com/oauth/token` | OAuth token URL, from the service key |
 | `CLIENT_ID` | | OAuth client id, from the service key |
 | `CLIENT_SECRET` | | OAuth client secret, from the service key |
+| `TLS_GROUPS` | not set | Key-exchange groups the gateway offers on outbound TLS connections, as an OpenSSL list (names separated by colons). Not set, the gateway offers `X25519:prime256v1:X448:secp521r1:secp384r1` and no post-quantum group, because SAP AI Core's API endpoint drops a share of the handshakes that offer one. `auto` leaves the default of the Node.js runtime in place |
 
 ### SAP AI Core deployment configuration
 
@@ -56,7 +57,7 @@ Settings that can change at runtime, such as model substitutions or logging leve
 | `UNIFIED_TOKEN_SYSTEM_ENABLED` | `true` | Validate credentials through the admin service. Without `true`, the gateway runs standalone |
 | `UNIFIED_AUTH_FALLBACK_TO_LOCAL` | `true` | Fall back to local validation when the admin service is unavailable |
 | `UNIFIED_AUTH_CACHE_TTL_SECONDS` | `300` | Cache lifetime of validation responses, in seconds |
-| `UNIFIED_AUTH_TOKEN_CACHE_TTL_SECONDS` | `60` | Cache lifetime of token validation data, in seconds |
+| `UNIFIED_AUTH_TOKEN_CACHE_TTL_SECONDS` | `60` | Cache lifetime of token validation data, in seconds. The sample sets `60`; unset, the gateway uses `3600` (1 hour) |
 | `UNIFIED_AUTH_CACHE_MAX_SIZE` | `5000` | Maximum entries in the validation cache |
 | `UNIFIED_AUTH_CACHE_ENCRYPT_SECRETS` | `true` | Encrypt sensitive data in the cache |
 | `UNIFIED_AUTH_REQUEST_TIMEOUT_MS` | `5000` | Timeout of requests to the admin service, in milliseconds |

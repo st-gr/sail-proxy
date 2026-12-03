@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { tlsGroups } from './applyTlsGroups';
 import { ConfigLoader } from '../../../libs/config';
 import { getDefaultLogger } from '../../../libs/logger';
 import { createApp } from './app';
@@ -32,6 +33,14 @@ const config = configLoader.loadConfig();
 // A rejected async handler must not take the process down (see utils/processGuards.ts).
 installUnhandledRejectionLogger(logger);
 
+// The key-exchange groups of outbound TLS were applied on import (see applyTlsGroups.ts); say which.
+if (tlsGroups.rejected) {
+  logger.warn('Gateway', `TLS_GROUPS=${tlsGroups.rejected} is not a list of key-exchange groups this runtime knows; using ${tlsGroups.groups}`);
+}
+logger.info('Gateway', tlsGroups.groups
+  ? `Outbound TLS offers the key-exchange groups ${tlsGroups.groups}`
+  : "Outbound TLS offers the runtime's default key-exchange groups (TLS_GROUPS=auto)");
+
 const { app, deploymentsMounted, groundingMounted } = createApp(config);
 
 // Initialize usage event system
@@ -45,7 +54,7 @@ import { configureQuotaEnforcement } from './middlewares/quotaEnforcement';
 
 // Initialize cache invalidation system
 import { gatewayCacheInvalidationService } from './services/gatewayCacheInvalidationService';
-import { unifiedValidationCache } from './services/unifiedValidationCache';
+import { startCacheInvalidation } from './services/validationCacheRegistration';
 
 async function initializeUsageTracking() {
   try {
@@ -169,17 +178,9 @@ async function initializeQuotaEnforcement() {
 
 async function initializeCacheInvalidation() {
   try {
-    // Initialize cache invalidation service
-    await gatewayCacheInvalidationService.initialize();
-    
-    // Register cache services for invalidation
-    gatewayCacheInvalidationService.registerCacheService({
-      name: 'UnifiedValidationCache',
-      clearByCredentialId: (credentialId: string, authType: 'api_key' | 'aws_credential') => 
-        unifiedValidationCache.clearByCredentialId(credentialId, authType),
-      clearByPattern: (pattern: string) => 
-        unifiedValidationCache.clearByPattern(pattern)
-    });
+    // Register the validation caches (the unified cache and the AWS SigV4 middleware's answers), then
+    // connect: an unreachable Valkey at start leaves them registered for every later event.
+    await startCacheInvalidation(gatewayCacheInvalidationService);
     
     logger.info('Gateway Service', 'Cache invalidation system initialized successfully');
   } catch (error) {

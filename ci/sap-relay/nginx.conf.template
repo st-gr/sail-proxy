@@ -18,6 +18,11 @@ http {
     proxy_read_timeout 600s; proxy_send_timeout 600s;
     proxy_ssl_server_name on; proxy_ssl_verify on;
     proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt; proxy_ssl_verify_depth 3;
+    # Classic key-exchange groups only. SAP's API endpoint drops some TLS handshakes of clients that also offer
+    # the post-quantum group X25519MLKEM768, which OpenSSL 3.5 does by default: it holds them for 15 s and
+    # closes, and the caller gets a 502 (measured on 2026-12-03 from Node 24: 8 of 250 handshakes with the
+    # default groups, 0 of 200 with these).
+    proxy_ssl_conf_command Groups X25519:prime256v1;
     location = /__KEY__/healthz { return 200 "ok\n"; }
     location /__KEY__/api/ {
       set $up "__SAP_API_HOST__";

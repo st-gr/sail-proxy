@@ -51,6 +51,60 @@ beforeEach(() => {
 });
 afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
+describe('a browser request to /api/admin/connections', () => {
+  const BODY = { error: 'origin_not_allowed', message: 'This route does not answer browser requests' };
+  const routes = (mode: string) => [
+    request(app()).post('/api/admin/connections/oa/test').set('x-mode', mode),
+    request(app()).get('/api/admin/connections/oa/models').set('x-mode', mode),
+    ...(mode === 'standalone' ? [request(app()).post('/api/admin/connections/reload').set('x-mode', mode)] : []),
+    request(app()).options('/api/admin/connections/oa/test').set('x-mode', mode),
+  ];
+
+  it.each([['standalone', true], ['service', false]] as Array<[string, boolean]>)('with Origin is refused with 403 and no CORS headers (%s)', async (mode, isStandalone) => {
+    standalone = isStandalone;
+    for (const r of routes(mode)) {
+      const res = await r.set('Origin', 'https://app.example.org');
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual(BODY);
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    }
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it.each([['standalone', true], ['service', false]] as Array<[string, boolean]>)('with Sec-Fetch-Site other than none is refused with 403 (%s); none passes', async (mode, isStandalone) => {
+    standalone = isStandalone;
+    for (const site of ['cross-site', 'same-site', 'same-origin']) {
+      for (const r of routes(mode)) {
+        const res = await r.set('Sec-Fetch-Site', site);
+        expect([site, res.status, res.body]).toEqual([site, 403, BODY]);
+      }
+    }
+    expect(fake.requests).toHaveLength(0);
+    if (isStandalone) {
+      fake.script([{ kind: 'json', body: { data: [] } }]);
+      expect((await request(app()).post('/api/admin/connections/oa/test').set('x-mode', mode).set('Sec-Fetch-Site', 'none')).body).toEqual({ ok: true });
+    }
+  });
+
+  it('standalone: a Host that is not a loopback name (DNS rebinding) is refused with 403; the CLI\'s localhost, 127.0.0.1 and [::1] pass', async () => {
+    for (const host of ['rebind.example.org', 'rebind.example.org:3000', '192.0.2.10:3000', '127.0.0.2:3000']) {
+      const res = await asStandalone(request(app()).post('/api/admin/connections/reload')).set('Host', host);
+      expect([host, res.status, res.body]).toEqual([host, 403, BODY]);
+    }
+    for (const host of ['localhost:3000', 'localhost', '127.0.0.1:3000', '[::1]:3000']) {
+      const res = await asStandalone(request(app()).post('/api/admin/connections/reload')).set('Host', host);
+      expect([host, res.status]).toEqual([host, 200]);
+    }
+  });
+
+  it('outside standalone the Host is not checked: the admin calls with the service key and its own name for the gateway', async () => {
+    standalone = false;
+    fake.script([{ kind: 'json', body: { data: [] } }]);
+    const res = await request(app()).post('/api/admin/connections/oa/test').set('x-mode', 'service').set('Host', 'gateway:3000');
+    expect(res.status).not.toBe(403);
+  });
+});
+
 describe('standalone /api/admin/connections', () => {
   it('requires the standalone-only auth', async () => {
     expect((await request(app()).post('/api/admin/connections/oa/test')).status).toBe(401);

@@ -11,7 +11,7 @@
 // independent of both execution order and concurrency, and repeat runs never
 // depend on manual cleanup between them.
 import * as crypto from 'crypto';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { buildSchemaSql } from '../../../src/fileSearch/schema.sql';
 import { MIGRATION_LOCK_KEY } from '../../../src/fileSearch/db';
 
@@ -23,7 +23,19 @@ export interface IsolatedSchema {
    *  singleton, which builds its own Pool from an env var rather than taking one). */
   dsn: string;
   schema: string;
+  /**
+   * ANALYZE every table of this schema, and nothing else. Never a bare ANALYZE: every suite's schema
+   * lives in the same database, and a database-wide ANALYZE analyses the others' tables too (it once
+   * analysed lexicalBound's table between its insert and its "never analysed" assertion). Runs on `on`
+   * when given (a client the suite holds), else on `pool`.
+   */
+  analyze(on?: Pool | PoolClient): Promise<void>;
   teardown(): Promise<void>;
+}
+
+/** A Postgres identifier, quoted. */
+function quoteIdent(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
 }
 
 // pgvector's `CREATE EXTENSION` is database-scoped, not schema-scoped, and it
@@ -142,6 +154,12 @@ export async function createIsolatedSchema(baseDsn: string, embeddingDim = 3): P
     pool,
     dsn,
     schema,
+    async analyze(on: Pool | PoolClient = pool) {
+      const { rows } = await on.query<{ tablename: string }>(
+        'SELECT tablename FROM pg_tables WHERE schemaname = $1 ORDER BY tablename', [schema]);
+      if (rows.length === 0) return;
+      await on.query(`ANALYZE ${rows.map((r) => `${quoteIdent(schema)}.${quoteIdent(r.tablename)}`).join(', ')}`);
+    },
     async teardown() {
       await pool.end();
       const cleanupAdmin = new Pool({ connectionString: baseDsn });

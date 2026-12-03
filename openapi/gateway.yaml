@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: sail-proxy gateway
-  version: 0.13.0
+  version: 0.13.1
   summary: The client routes of the sail-proxy gateway.
   description: |-
     Every client-callable route of the sail-proxy gateway.

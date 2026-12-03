@@ -5,11 +5,12 @@
  * provider's text. A gateway with an admin takes the service key (ADMIN_TO_GATEWAY, connections:read)
  * or standalone, like /api/admin/deployments. A standalone gateway serves the same handlers to the
  * standalone caller only (like /aws/api-keys), plus POST /reload, which the CLI calls after it edits
- * connections.json.
+ * connections.json. No web page may use them (middlewares/noBrowserRequests.ts).
  */
 import express from 'express';
 import { getDefaultLogger } from '@libs/logger';
 import { gatewayStandaloneOnlyAuth, gatewayStandaloneOrServiceKeyAuth } from '../middlewares/gatewayServiceAuth';
+import { noBrowserRequests } from '../middlewares/noBrowserRequests';
 import { isStandaloneMode } from '../config/unifiedAuthConfig';
 import { connectionRegistry } from '../connections/connectionRegistry';
 import type { Connection } from '../connections/types';
@@ -87,9 +88,10 @@ async function reloadRoute(_req: express.Request, res: express.Response) {
   res.json({ connections, models });
 }
 
-/** The handlers behind `auth`; a standalone gateway adds the reload route. */
+/** The handlers behind `auth`, after the browser refusal (noBrowserRequests); a standalone gateway adds the reload route. */
 function buildRouter(auth: express.RequestHandler, withReload: boolean): express.Router {
   const router = express.Router();
+  router.use(noBrowserRequests);
   router.use(auth);
   if (withReload) router.post('/reload', reloadRoute);
   router.post('/:id/test', testRoute);

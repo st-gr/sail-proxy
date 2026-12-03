@@ -4,9 +4,13 @@
 import * as express from 'express';
 import * as configController from '../controllers/configController';
 import { gatewayStandaloneOrServiceKeyAuth } from '../middlewares/gatewayServiceAuth';
+import { noBrowserRequests } from '../middlewares/noBrowserRequests';
 import rateLimitManager from '../services/rateLimitManager';
 
 const router: express.Router = express.Router();
+
+// No web page may use these routes (they have no authentication in standalone mode)
+router.use(noBrowserRequests);
 
 // Apply standalone OR service key authentication to all routes
 router.use(gatewayStandaloneOrServiceKeyAuth);

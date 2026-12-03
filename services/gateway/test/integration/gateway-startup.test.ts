@@ -19,7 +19,7 @@ import { spawn, ChildProcess } from 'child_process';
 // Valkey would deliver test config events to any LIVE gateway on this machine
 // (this once wiped a live gateway's active config). The spawned gateway under
 // test is pointed at this channel via the CONFIG_CHANGE_CHANNEL env override.
-const TEST_CONFIG_CHANNEL = 'sap-llm-gateway:config-changed-test';
+const TEST_CONFIG_CHANNEL = 'test:config-changed';
 import axios from 'axios';
 import Redis from 'iovalkey';
 import { getAvailablePorts } from '../../../../libs/test-utils/src/port-utils';

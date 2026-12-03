@@ -1998,7 +1998,9 @@ service AdminService {
     // sessionToken: an AWS session token, for bedrock with access-key auth only.
     // sap-ai-core: secret is the service key JSON (400 service_key_invalid when it does not parse).
     @Core.OperationAvailable: { $edmJson: { $Path: 'in/IsActiveEntity' } }
-    action setCredential(secret : String(8000), sessionToken : String(8000)) returns ProviderConnections;
+    // At most 8000 characters each, checked by the handler: a String(8000) parameter would make cds answer
+    // and log an over-long value in full.
+    action setCredential(secret : LargeString, sessionToken : LargeString) returns ProviderConnections;
     @Core.OperationAvailable: { $edmJson: { $Path: 'in/IsActiveEntity' } }
     action clearCredential() returns ProviderConnections;
     // Through the gateway, which holds the decrypted credential; the result is kept in lastTestAt / lastTestResult.

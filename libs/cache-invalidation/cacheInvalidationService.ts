@@ -63,6 +63,11 @@ export class CacheInvalidationService {
   private subscriberClient?: any;
   private commandClient?: any;
   private isSubscriberConnected = false;
+  private subscriberWasReady = false;
+  /** The channel subscription has been confirmed once; iovalkey itself renews it after a reconnect. */
+  private subscribed = false;
+  private subscribing: Promise<void> | null = null;
+  private readonly reconnectListeners: Array<() => void> = [];
   private isCommandConnected = false;
   private registeredCacheServices: CacheService[] = [];
   private logger: any;
@@ -111,14 +116,30 @@ export class CacheInvalidationService {
             this.isSubscriberConnected = true;
           });
 
+          // Ready again after an outage: the events published meanwhile were missed. A gateway that
+          // started while Valkey was down never subscribed (the awaited subscribe below was refused,
+          // and iovalkey renews only subscriptions it once confirmed): it subscribes now, and that
+          // late subscription is a reconnect too.
+          this.subscriberClient.on('ready', () => {
+            const again = this.subscriberWasReady;
+            this.subscriberWasReady = true;
+            if (this.subscribed) {
+              if (again) this.notifyReconnected();
+            } else if (this.subscribing) {
+              // The awaited subscribe is under way; should it fail, Valkey is up now: try once more.
+              this.subscribing.catch(() => { if (!this.subscribed && !this.subscribing) this.subscribeLate(); });
+            } else {
+              this.subscribeLate();
+            }
+          });
+
           // Set up message handler for subscribers
           this.subscriberClient.on('message', (channel: string, message: string) => {
             this.handleInvalidationEvent(channel, message);
           });
 
           // Subscribe to cache invalidation events
-          await this.subscriberClient.subscribe(this.config.channelName);
-          this.logger.info('CacheInvalidationService', `Subscribed to ${this.config.channelName} channel`);
+          await this.subscribeToChannel();
         }
 
         // Test command client connection
@@ -132,6 +153,44 @@ export class CacheInvalidationService {
       this.logger.error('CacheInvalidationService', `Failed to initialize cache invalidation service: ${errorMsg}`);
       throw error;
     }
+  }
+
+  /** One subscribe at a time; `subscribed` once Valkey has confirmed it. */
+  private subscribeToChannel(): Promise<void> {
+    if (!this.subscribing) {
+      this.subscribing = this.subscriberClient.subscribe(this.config.channelName)
+        .then(() => {
+          this.subscribed = true;
+          this.logger.info('CacheInvalidationService', `Subscribed to ${this.config.channelName} channel`);
+        })
+        .finally(() => { this.subscribing = null; });
+    }
+    return this.subscribing!;
+  }
+
+  /** A subscription after the start-up one failed: the events published until now were missed. */
+  private subscribeLate(): void {
+    this.subscribeToChannel().then(
+      () => this.notifyReconnected(),
+      (error) => this.logger.warn('CacheInvalidationService', `Subscribing to ${this.config.channelName} failed; retrying when Valkey is ready again:`, error instanceof Error ? error.message : String(error))
+    );
+  }
+
+  private notifyReconnected(): void {
+    for (const listener of this.reconnectListeners) {
+      try { listener(); } catch (error) {
+        this.logger.warn('CacheInvalidationService', 'A reconnect listener failed:', error instanceof Error ? error.message : String(error));
+      }
+    }
+  }
+
+  /**
+   * Calls `listener` whenever the gateway's subscriber is ready again after a lost connection, and
+   * when it subscribes only after a failed start-up subscribe (not on its first connection): the
+   * invalidation events published while it was away were not received.
+   */
+  onSubscriberReconnected(listener: () => void): void {
+    this.reconnectListeners.push(listener);
   }
 
   /**
@@ -160,6 +219,7 @@ export class CacheInvalidationService {
       requestId
     };
 
+    await this.deleteCredentialKey(keyId, 'api_key');
     await this.publishInvalidationEvent(event);
     
     if (this.config.enableLogging) {
@@ -180,10 +240,25 @@ export class CacheInvalidationService {
       requestId
     };
 
+    await this.deleteCredentialKey(credentialId, 'aws_credential');
     await this.publishInvalidationEvent(event);
     
     if (this.config.enableLogging) {
       this.logger.info('CacheInvalidationService', `Invalidated AWS credential cache: ${credentialLabel(credentialId)} (reason: ${reason}) - using specific cache key invalidation`);
+    }
+  }
+
+  /**
+   * The publisher deletes the credential's distributed entry itself, before it publishes: a gateway
+   * whose subscriber is away misses the event, and must not read the old answer back from Valkey.
+   * Best effort - a failure is logged (without the credential) and the event is still published.
+   */
+  private async deleteCredentialKey(credentialId: string, authType: 'api_key' | 'aws_credential'): Promise<void> {
+    if (!this.commandClient || !this.isCommandConnected) return;
+    try {
+      await this.commandClient.del(this.buildSpecificCacheKey(credentialId, authType));
+    } catch (error) {
+      this.logger.warn('CacheInvalidationService', `Failed to delete the cached validation of ${credentialLabel(credentialId)} before publishing: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 

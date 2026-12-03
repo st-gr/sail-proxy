@@ -42,7 +42,7 @@ describe('Valkey Publish Hang Test', () => {
       timestamp: new Date().toISOString()
     };
 
-    const channel = 'sap-llm-gateway:config-activated';
+    const channel = 'test:config-activated';
     const message = JSON.stringify(testEvent);
 
     // This should complete within 2 seconds or timeout
@@ -69,7 +69,7 @@ describe('Valkey Publish Hang Test', () => {
         timestamp: new Date().toISOString()
       };
 
-      const channel = 'sap-llm-gateway:config-activated';
+      const channel = 'test:config-activated';
       const message = JSON.stringify(testEvent);
 
       promises.push(
@@ -99,7 +99,7 @@ describe('Valkey Publish Hang Test', () => {
       timestamp: new Date().toISOString()
     };
 
-    const channel = `sap-llm-gateway:${configEvent.eventType}`;
+    const channel = `test:${configEvent.eventType}`;
     const message = JSON.stringify(configEvent);
 
     console.log('Publishing to channel:', channel);

@@ -10,7 +10,7 @@ import Redis from 'iovalkey';
 // this same shared Valkey, and publishing there once wiped its active config
 // mid-session. This suite only verifies its OWN pub/sub round-trip, so the
 // channel name carries no test value — keep it isolated.
-const TEST_CONFIG_CHANNEL = 'sap-llm-gateway:config-changed-test';
+const TEST_CONFIG_CHANNEL = 'test:config-changed';
 
 describe('Configuration Management Integration', () => {
   let valkeyClient: Redis | null = null;

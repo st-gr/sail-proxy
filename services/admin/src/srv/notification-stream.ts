@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { getDefaultLogger } from '@libs/logger';
+import { processSingleton } from '../utils/processSingleton';
 
 const cds = require('@sap/cds');
 const logger = getDefaultLogger();
@@ -208,9 +209,12 @@ class NotificationStreamService {
   }
 }
 
-// Singleton instance
-export const notificationStreamService = new NotificationStreamService();
-
-// Graceful shutdown
-process.on('SIGTERM', () => notificationStreamService.shutdown());
-process.on('SIGINT', () => notificationStreamService.shutdown());
+// One instance per process: the SSE clients connect through one copy of this module in the image and
+// the security notifications are sent through another (utils/processSingleton.ts).
+export const notificationStreamService: NotificationStreamService = processSingleton('notificationStreamService', () => {
+  const service = new NotificationStreamService();
+  // Graceful shutdown
+  process.on('SIGTERM', () => service.shutdown());
+  process.on('SIGINT', () => service.shutdown());
+  return service;
+});

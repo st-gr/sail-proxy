@@ -83,7 +83,7 @@ d('recall on an install with few stores reads only the searched stores (requires
                        FROM generate_series(0, ${n - 1}) g`);
       /* eslint-enable no-await-in-loop */
     }
-    await f.query('ANALYZE');
+    await fixture.analyze();
   }, 180_000);
 
   afterAll(async () => {

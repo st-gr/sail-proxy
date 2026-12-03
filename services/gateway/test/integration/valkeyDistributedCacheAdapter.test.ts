@@ -13,6 +13,8 @@ import { UnifiedCacheEntry } from '../../src/services/unifiedValidationCache';
 describe('Valkey Distributed Cache Adapter Integration', () => {
   let adapter: ValkeyDistributedCacheAdapter;
   const originalEnv = { ...process.env };
+  // Never the product's unified-cache: prefix: whatever Valkey listens here may be a running stack.
+  const TEST_KEY_PREFIX = 'test:unified-cache:';
 
   beforeAll(() => {
     process.env.METADATA_ENCRYPTION_KEY = 'test-encryption-key-32-chars-minimum-length-required-for-validation';
@@ -20,7 +22,7 @@ describe('Valkey Distributed Cache Adapter Integration', () => {
   });
 
   beforeEach(() => {
-    adapter = new ValkeyDistributedCacheAdapter({});
+    adapter = new ValkeyDistributedCacheAdapter({ keyPrefix: TEST_KEY_PREFIX });
   });
 
   afterEach(async () => {
@@ -80,7 +82,7 @@ describe('Valkey Distributed Cache Adapter Integration', () => {
     test('should handle connection configuration', async () => {
       // Test with Valkey URL
       process.env.VALKEY_URL = 'redis://localhost:6379';
-      const testAdapter = new ValkeyDistributedCacheAdapter({});
+      const testAdapter = new ValkeyDistributedCacheAdapter({ keyPrefix: TEST_KEY_PREFIX });
       expect(testAdapter).toBeDefined();
       
       // Clean up test adapter
@@ -139,7 +141,7 @@ describe('Valkey Distributed Cache Adapter Integration', () => {
       // Test with invalid Valkey URL
       process.env.VALKEY_URL = 'redis://invalid-host:6379';
       
-      const testAdapter = new ValkeyDistributedCacheAdapter({});
+      const testAdapter = new ValkeyDistributedCacheAdapter({ keyPrefix: TEST_KEY_PREFIX });
       const testKey = 'error-test-key';
       const testEntry = createTestCacheEntry();
 

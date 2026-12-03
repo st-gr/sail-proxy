@@ -9,6 +9,7 @@ import { getDefaultLogger } from '@libs/logger';
 import { activeSapRegion } from '../services/activeSapRegion';
 import { usageEventProcessor } from '../services/usageEventProcessor';
 import { cacheInvalidationService } from '../services/cacheInvalidationService';
+import { invalidateCredentials } from '../services/credentialInvalidation';
 import { lifecycleChangeViolation, defaultExpiresAt, rotationPolicy, creationExpiresAt, expiresAtInPast, normalizeLifecycle } from '../services/credentialLifecycle';
 import SecurityEventService from '../services/securityEventService';
 import { recordAuditEvent } from '../services/auditEventService';
@@ -72,6 +73,9 @@ import { findOrphanedCredentials, deleteOrphanedCredentials } from '../siem/cred
 import type { OrphanedCredential } from '../siem/credentialSweep';
 import { COCKPIT_LANGUAGES } from './cockpit-languages';
 import { COCKPIT_THEMES } from './cockpit-themes';
+import { hideSecretParamErrors } from '../utils/secretParamErrors';
+import { ADMIN_SECRET_PARAMS } from './secret-params';
+
 const configurationService = require('./config-service');
 const configRestApi = require('./config-rest-api');
 const groundingRestApi = require('./grounding-rest-api');
@@ -312,6 +316,8 @@ class AdminService {
     service.on('disableApiKeysByEmail', this.disableApiKeysByEmail.bind(this));
     service.on('updateApiKeyValue', this.updateApiKeyValue.bind(this));
     service.on('validateApiKey', this.validateApiKey.bind(this));
+    // A credential of the wrong type is refused by cds before the handlers run: with a fixed text, never the value.
+    service.on('error', (err: any) => { hideSecretParamErrors(err, ADMIN_SECRET_PARAMS); });
     service.on('rotateApiKey', this.rotateApiKey.bind(this));
     
     // Register draft and CRUD operation handlers
@@ -339,6 +345,9 @@ class AdminService {
     service.before('UPDATE', 'AwsCredentials', this.beforeUpdateAwsCredentialsActive.bind(this));
     service.before('UPDATE', 'AwsCredentials.drafts', this.beforeUpdateAwsCredentialsDraft.bind(this));
     service.after('UPDATE', 'AwsCredentials', this.afterUpdateAwsCredentials.bind(this));
+    // A credential deleted through OData (both entities are Deletable) must not keep validating from a cache
+    service.before('DELETE', 'ApiKeys', this.beforeDeleteCredential.bind(this));
+    service.before('DELETE', 'AwsCredentials', this.beforeDeleteCredential.bind(this));
     
     // Force redirection to base table when CAP writes to service view
     service.on('CREATE', 'AwsCredentials', this.onCreateAwsCredentials.bind(this));
@@ -622,15 +631,8 @@ class AdminService {
     
     const updateResult = await cds.run(UPDATE);
     
-    // Invalidate cache for the disabled API key using the actual key string
-    if (updateResult > 0 && actualApiKey) {
-      try {
-        await cacheInvalidationService.invalidateApiKey(actualApiKey, 'disabled', `disable-${Date.now()}`);
-        logger.info('AdminService', `Cache invalidated for disabled API key using actual key: ${actualApiKey.substring(0, 10)}...`);
-      } catch (error) {
-        logger.warn('AdminService', `Failed to invalidate cache for API key ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
-      }
-    }
+    // The admin's cached validation and the gateways', once the change is committed
+    if (updateResult > 0) await invalidateCredentials({ apiKeys: [actualApiKey] }, 'disabled', `disable-${Date.now()}`);
     
     return {
       success: updateResult > 0,
@@ -654,7 +656,7 @@ class AdminService {
       };
     }
 
-    const ownerRow = await cds.run(cds.ql.SELECT.one.from('sap.llm.gateway.admin.ApiKeys').columns('email').where({ ID: keyId }));
+    const ownerRow = await cds.run(cds.ql.SELECT.one.from('sap.llm.gateway.admin.ApiKeys').columns('email', 'key').where({ ID: keyId }));
     if (await this.rejectIfDeactivated(req, ownerRow?.email)) return { success: false, message: 'User is deactivated' };
 
     const UPDATE = cds.ql.UPDATE('sap.llm.gateway.admin.ApiKeys')
@@ -662,6 +664,9 @@ class AdminService {
       .where({ ID: keyId });
 
     const updateResult = await cds.run(UPDATE);
+
+    // A cached refusal (the legacy validateApiKey caches those) must not outlive the change
+    if (updateResult > 0) await invalidateCredentials({ apiKeys: [ownerRow?.key] }, 'manual', `enable-${Date.now()}`);
 
     return {
       success: updateResult > 0,
@@ -745,15 +750,8 @@ class AdminService {
     
     // Note: We intentionally keep ApiKeyUsage records for historical analytics
     
-    // Invalidate cache for the deleted API key using the actual key string
-    if (updateResult > 0 && actualApiKey) {
-      try {
-        await cacheInvalidationService.invalidateApiKey(actualApiKey, 'deleted', `delete-${Date.now()}`);
-        logger.info('AdminService', `Cache invalidated for deleted API key using actual key: ${actualApiKey.substring(0, 10)}...`);
-      } catch (error) {
-        logger.warn('AdminService', `Failed to invalidate cache for API key ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
-      }
-    }
+    // The admin's cached validation and the gateways', once the revocation is committed
+    if (updateResult > 0) await invalidateCredentials({ apiKeys: [actualApiKey] }, 'deleted', `delete-${Date.now()}`);
 
     await this.recordApiKeyAudit(
       req, userEmail, 'api_key.revoke', keyId,
@@ -787,20 +785,8 @@ class AdminService {
     
     const result = await cds.run(UPDATE);
     
-    // Invalidate cache for all disabled API keys using their actual key strings
-    if (result > 0 && keys.length > 0) {
-      const invalidationPromises = keys.map(async (keyRecord: any) => {
-        try {
-          await cacheInvalidationService.invalidateApiKey(keyRecord.key, 'disabled', `disable-email-${Date.now()}`);
-          logger.debug('AdminService', `Cache invalidated for API key: ${keyRecord.key.substring(0, 10)}...`);
-        } catch (error) {
-          logger.warn('AdminService', `Failed to invalidate cache for API key ${keyRecord.key.substring(0, 10)}...:`, error instanceof Error ? error.message : 'Unknown error');
-        }
-      });
-      
-      await Promise.allSettled(invalidationPromises);
-      logger.info('AdminService', `Cache invalidation attempted for ${keys.length} disabled API keys for email: ${email}`);
-    }
+    // The admin's cached validations and the gateways', once the change is committed
+    if (result > 0) await invalidateCredentials({ apiKeys: keys.map((keyRecord: any) => keyRecord.key) }, 'disabled', `disable-email-${Date.now()}`);
     
     return {
       success: result > 0,
@@ -871,12 +857,17 @@ class AdminService {
       }
     }
     
+    // The value being replaced: its cached validations must stop answering for it
+    const previous = await cds.run(cds.ql.SELECT.one.from('sap.llm.gateway.admin.ApiKeys').columns('key').where({ ID: keyId }));
+
     // Update the key
     const UPDATE = cds.ql.UPDATE('sap.llm.gateway.admin.ApiKeys')
       .set({ key: newKey })
       .where({ ID: keyId });
     
     const updateResult = await cds.run(UPDATE);
+    
+    if (updateResult > 0) await invalidateCredentials({ apiKeys: [previous?.key] }, 'manual', `update-key-value-${Date.now()}`);
     
     return {
       success: updateResult > 0,
@@ -1063,44 +1054,8 @@ class AdminService {
       logger.warn('AdminService', `Failed to log security event for API key rotation ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
     }
     
-    // Invalidate cache for the rotated API key (use the old API key string, not keyId)
-    try {
-      await cacheInvalidationService.invalidateApiKey(apiKey.key, 'manual', `rotate-api-key-${Date.now()}`);
-      logger.info('AdminService', `Cache invalidated for rotated API key using old key: ${apiKey.key.substring(0, 10)}...`);
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate cache for rotated API key ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
-
-    // Also invalidate the local admin service validation cache for API key
-    try {
-      // Access the validation service singleton instance directly
-      const validationServiceModule = require('./validation-service');
-      const validationService = validationServiceModule.instance;
-      
-      if (!validationService || !validationService.cache) {
-        logger.warn('AdminService', 'Validation service instance not available for API key cache invalidation');
-      } else {
-        // Clear local cache entries by directly accessing the cache Map and removing entries by key pattern
-        // The cache uses keys like "apikey:${key}" and "unified_apikey:${key}"
-        const oldApiKey = apiKey.key;
-        let localCacheCleared = 0;
-        
-        // Clear both cache key patterns used for API keys
-        const keysToCheck = [`apikey:${oldApiKey}`, `unified_apikey:${oldApiKey}`];
-        
-        for (const cacheKey of keysToCheck) {
-          if (validationService.cache.apiKeys && validationService.cache.apiKeys.has(cacheKey)) {
-            validationService.cache.apiKeys.delete(cacheKey);
-            localCacheCleared++;
-            logger.info('AdminService', `Cleared local cache key: ${cacheKey}`);
-          }
-        }
-        
-        logger.info('AdminService', `Local validation cache invalidated for rotated API key: ${oldApiKey.substring(0, 10)}... (cleared ${localCacheCleared} entries)`);
-      }
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate local validation cache for rotated API key ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
+    // The old key's cached validations, the admin's and the gateways', once the rotation is committed
+    await invalidateCredentials({ apiKeys: [apiKey.key] }, 'manual', `rotate-api-key-${Date.now()}`);
     
     logger.info('AdminService', `API key rotated successfully for user ${userEmail}, key ID: ${keyId}`);
 
@@ -1144,39 +1099,8 @@ class AdminService {
       throw new Error('API key not found or already enabled');
     }
 
-    // Invalidate cache for the re-enabled API key so it is not served a stale negative for a TTL
-    try {
-      await cacheInvalidationService.invalidateApiKey(actualApiKey, 'manual', `enable-update-${Date.now()}`);
-      logger.info('AdminService', `Cache invalidated for enabled API key using actual key: ${actualApiKey.substring(0, 10)}...`);
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate cache for API key ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
-
-    // Also invalidate the local admin service validation cache for API key (same as the disable logic)
-    try {
-      // Access the validation service singleton instance directly
-      const validationServiceModule = require('./validation-service');
-      const validationService = validationServiceModule.instance;
-
-      if (!validationService || !validationService.cache) {
-        logger.warn('AdminService', 'Validation service instance not available for API key cache invalidation');
-      } else {
-        // The cache uses keys like "apikey:${key}" and "unified_apikey:${key}"
-        let localCacheCleared = 0;
-
-        for (const cacheKey of [`apikey:${actualApiKey}`, `unified_apikey:${actualApiKey}`]) {
-          if (validationService.cache.apiKeys && validationService.cache.apiKeys.has(cacheKey)) {
-            validationService.cache.apiKeys.delete(cacheKey);
-            localCacheCleared++;
-            logger.info('AdminService', `Cleared local cache key: ${cacheKey}`);
-          }
-        }
-
-        logger.info('AdminService', `Local validation cache invalidated for enabled API key: ${actualApiKey.substring(0, 10)}... (cleared ${localCacheCleared} entries)`);
-      }
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate local validation cache for enabled API key ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
+    // Invalidate the re-enabled key's caches so it is not served a stale negative for a TTL, once committed
+    await invalidateCredentials({ apiKeys: [actualApiKey] }, 'manual', `enable-update-${Date.now()}`);
 
     logger.info('AdminService', `API key ${keyId} enabled successfully via UPDATE operation`);
   }
@@ -1208,43 +1132,8 @@ class AdminService {
       throw new Error('API key not found or already disabled');
     }
     
-    // Invalidate cache for the disabled API key using the actual key string
-    try {
-      await cacheInvalidationService.invalidateApiKey(actualApiKey, 'disabled', `disable-update-${Date.now()}`);
-      logger.info('AdminService', `Cache invalidated for disabled API key using actual key: ${actualApiKey.substring(0, 10)}...`);
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate cache for API key ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
-
-    // Also invalidate the local admin service validation cache for API key (same as rotation logic)
-    try {
-      // Access the validation service singleton instance directly
-      const validationServiceModule = require('./validation-service');
-      const validationService = validationServiceModule.instance;
-      
-      if (!validationService || !validationService.cache) {
-        logger.warn('AdminService', 'Validation service instance not available for API key cache invalidation');
-      } else {
-        // Clear local cache entries by directly accessing the cache Map and removing entries by key pattern
-        // The cache uses keys like "apikey:${key}" and "unified_apikey:${key}"
-        let localCacheCleared = 0;
-        
-        // Clear both cache key patterns used for API keys
-        const keysToCheck = [`apikey:${actualApiKey}`, `unified_apikey:${actualApiKey}`];
-        
-        for (const cacheKey of keysToCheck) {
-          if (validationService.cache.apiKeys && validationService.cache.apiKeys.has(cacheKey)) {
-            validationService.cache.apiKeys.delete(cacheKey);
-            localCacheCleared++;
-            logger.info('AdminService', `Cleared local cache key: ${cacheKey}`);
-          }
-        }
-        
-        logger.info('AdminService', `Local validation cache invalidated for disabled API key: ${actualApiKey.substring(0, 10)}... (cleared ${localCacheCleared} entries)`);
-      }
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate local validation cache for disabled API key ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
+    // The admin's cached validation and the gateways', once the change is committed
+    await invalidateCredentials({ apiKeys: [actualApiKey] }, 'disabled', `disable-update-${Date.now()}`);
     
     logger.info('AdminService', `API key ${keyId} disabled successfully via UPDATE operation`);
   }
@@ -1297,43 +1186,8 @@ class AdminService {
       throw new Error('AWS credentials already disabled');
     }
     
-    // Invalidate cache for the disabled AWS credentials (using accessKeyId)
-    try {
-      await cacheInvalidationService.invalidateAwsCredential(accessKeyId, 'disabled', `disable-update-${Date.now()}`);
-      logger.info('AdminService', `Cache invalidated for disabled AWS credentials using accessKeyId: ${accessKeyId}`);
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate cache for AWS credentials ${accessKeyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
-
-    // Also invalidate the local admin service validation cache (same as rotation logic)
-    try {
-      // Access the validation service singleton instance directly
-      const validationServiceModule = require('./validation-service');
-      const validationService = validationServiceModule.instance;
-      
-      if (!validationService || !validationService.cache) {
-        logger.warn('AdminService', 'Validation service instance not available for cache invalidation');
-      } else {
-        // Clear local cache entries by directly accessing the cache Map and removing entries by key pattern
-        // The cache uses keys like "aws:${accessKeyId}" and "unified_aws:${accessKeyId}"
-        let localCacheCleared = 0;
-        
-        // Clear both cache key patterns used for AWS credentials
-        const keysToCheck = [`aws:${accessKeyId}`, `unified_aws:${accessKeyId}`];
-        
-        for (const cacheKey of keysToCheck) {
-          if (validationService.cache.awsCredentials && validationService.cache.awsCredentials.has(cacheKey)) {
-            validationService.cache.awsCredentials.delete(cacheKey);
-            localCacheCleared++;
-            logger.info('AdminService', `Cleared local cache key: ${cacheKey}`);
-          }
-        }
-        
-        logger.info('AdminService', `Local validation cache invalidated for disabled AWS credentials: ${accessKeyId} (cleared ${localCacheCleared} entries)`);
-      }
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate local validation cache for disabled AWS credentials ${accessKeyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
+    // The admin's cached validation and the gateways', once the change is committed
+    await invalidateCredentials({ accessKeyIds: [accessKeyId] }, 'disabled', `disable-update-${Date.now()}`);
     
     logger.info('AdminService', `AWS credentials ${credentialId} disabled successfully via UPDATE operation`);
   }
@@ -1656,17 +1510,12 @@ class AdminService {
     }
 
     // An expiration change must reach the gateway before its cached validation expires - the
-    // never-expires flag changes the same verdict, so it invalidates on the same terms.
-    if (req.data && ('expiresAt' in req.data || 'neverExpires' in req.data)) {
+    // never-expires flag changes the same verdict, and a new owner changes every block the answer
+    // carries (user, entitlement, policies), so they invalidate on the same terms.
+    if (req.data && ('expiresAt' in req.data || 'neverExpires' in req.data || 'email' in req.data)) {
       const keyId = req.params?.[0]?.ID ?? req.params?.[0] ?? results?.ID;
       const rows = await cds.run(cds.ql.SELECT.from('sap.llm.gateway.admin.ApiKeys').columns('key').where({ ID: keyId }));
-      if (rows.length > 0) {
-        try {
-          await cacheInvalidationService.invalidateApiKey(rows[0].key, 'manual', `expires-at-update-${Date.now()}`);
-        } catch (error) {
-          logger.warn('AdminService', `Failed to invalidate cache after expiresAt change for API key ${keyId}:`, error instanceof Error ? error.message : 'Unknown error');
-        }
-      }
+      if (rows.length > 0) await invalidateCredentials({ apiKeys: [rows[0].key] }, 'manual', `expires-at-update-${Date.now()}`);
     }
   }
 
@@ -1942,8 +1791,8 @@ class AdminService {
       }
     }
 
-    const ownerRow = await cds.run(cds.ql.SELECT.one.from('sap.llm.gateway.admin.AwsCredentials').columns('email').where({ ID: credentialId }));
-    if (await this.rejectIfDeactivated(req, ownerRow?.email)) return { success: false, message: 'User is deactivated' };
+    const ownerRow = await cds.run(cds.ql.SELECT.one.from('sap.llm.gateway.admin.AwsCredentials').columns('email', 'userId').where({ ID: credentialId }));
+    if (await this.rejectIfDeactivated(req, this.awsOwner(ownerRow))) return { success: false, message: 'User is deactivated' };
 
     try {
       await this.enableAwsCredentialsLogic(credentialId, req);
@@ -2010,15 +1859,8 @@ class AdminService {
     
     const deleteResult = await cds.run(DELETE);
     
-    // Invalidate cache for the deleted AWS credentials (using accessKeyId)
-    if (deleteResult > 0) {
-      try {
-        await cacheInvalidationService.invalidateAwsCredential(credential.accessKeyId, 'deleted', `delete-aws-${Date.now()}`);
-        logger.info('AdminService', `Cache invalidated for deleted AWS credentials using accessKeyId: ${credential.accessKeyId}`);
-      } catch (error) {
-        logger.warn('AdminService', `Failed to invalidate cache for AWS credentials ${credential.accessKeyId}:`, error instanceof Error ? error.message : 'Unknown error');
-      }
-    }
+    // The admin's cached validation and the gateways', once the deletion is committed
+    if (deleteResult > 0) await invalidateCredentials({ accessKeyIds: [credential.accessKeyId] }, 'deleted', `delete-aws-${Date.now()}`);
 
     await this.recordAwsCredentialAudit(
       req, userId, 'aws_credential.revoke', credentialId,
@@ -2165,45 +2007,9 @@ class AdminService {
       logger.warn('AdminService', `Failed to log security event for AWS credential rotation ${credentialId}:`, error instanceof Error ? error.message : 'Unknown error');
     }
 
-    // Invalidate cache for the rotated AWS credentials (using old accessKeyId)
-    try {
-      // Cache is keyed by accessKeyId, not credential UUID, so we need to invalidate the old accessKeyId
-      await cacheInvalidationService.invalidateAwsCredential(existing[0].accessKeyId, 'manual', `rotate-aws-${Date.now()}`);
-      logger.info('AdminService', `Cache invalidated for rotated AWS credentials using old accessKeyId: ${existing[0].accessKeyId}`);
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate cache for rotated AWS credentials ${existing[0].accessKeyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
-
-    // Also invalidate the local admin service validation cache
-    try {
-      // Access the validation service singleton instance directly
-      const validationServiceModule = require('./validation-service');
-      const validationService = validationServiceModule.instance;
-      
-      if (!validationService || !validationService.cache) {
-        logger.warn('AdminService', 'Validation service instance not available for cache invalidation');
-      } else {
-        // Clear local cache entries by directly accessing the cache Map and removing entries by key pattern
-        // The cache uses keys like "aws:${accessKeyId}" and "unified_aws:${accessKeyId}"
-        const accessKeyId = existing[0].accessKeyId;
-        let localCacheCleared = 0;
-        
-        // Clear both cache key patterns used for AWS credentials
-        const keysToCheck = [`aws:${accessKeyId}`, `unified_aws:${accessKeyId}`];
-        
-        for (const cacheKey of keysToCheck) {
-          if (validationService.cache.awsCredentials && validationService.cache.awsCredentials.has(cacheKey)) {
-            validationService.cache.awsCredentials.delete(cacheKey);
-            localCacheCleared++;
-            logger.info('AdminService', `Cleared local cache key: ${cacheKey}`);
-          }
-        }
-        
-        logger.info('AdminService', `Local validation cache invalidated for rotated AWS credentials: ${accessKeyId} (cleared ${localCacheCleared} entries)`);
-      }
-    } catch (error) {
-      logger.warn('AdminService', `Failed to invalidate local validation cache for rotated AWS credentials ${existing[0].accessKeyId}:`, error instanceof Error ? error.message : 'Unknown error');
-    }
+    // The old access key id's cached validations (the caches are keyed by it, not by the
+    // credential's ID), the admin's and the gateways', once the rotation is committed
+    await invalidateCredentials({ accessKeyIds: [existing[0].accessKeyId] }, 'manual', `rotate-aws-${Date.now()}`);
 
     await this.recordAwsCredentialAudit(req, userId, 'aws_credential.rotate', credentialId, 'success', `AWS credentials rotated by ${userId}`, 'low');
 
@@ -3588,6 +3394,14 @@ class AdminService {
   }
 
   /**
+   * The owner of an AWS credential: its e-mail, else (older rows) its userId - the identity the validation
+   * and awsOwnedBy (services/credentialInvalidation.ts) use.
+   */
+  private awsOwner(row: { email?: string | null; userId?: string | null } | null | undefined): string | undefined {
+    return row?.email || row?.userId || undefined;
+  }
+
+  /**
    * Initialize usage event processor for tracking gateway usage
    */
   private async initializeUsageProcessor(): Promise<void> {
@@ -4136,7 +3950,7 @@ class AdminService {
       let actualKey = credentialId;
       
       if (authType === 'api_key') {
-        await cacheInvalidationService.invalidateApiKey(credentialId, 'manual', requestId);
+        await invalidateCredentials({ apiKeys: [credentialId] }, 'manual', requestId);
       } else {
         // For AWS credentials, we need to handle both UUID and accessKeyId
         let accessKeyId = credentialId;
@@ -4158,19 +3972,22 @@ class AdminService {
         }
         
         actualKey = accessKeyId;
-        await cacheInvalidationService.invalidateAwsCredential(accessKeyId, 'manual', requestId);
+        await invalidateCredentials({ accessKeyIds: [accessKeyId] }, 'manual', requestId);
       }
       
+      // An API key is the credential itself: masked like everywhere else. An access key id (or the row's UUID)
+      // is an identifier, read in the clear by its owner (AwsCredentials.accessKeyId), and stays as it is.
+      const shown = authType === 'api_key' ? maskApiKey(actualKey) : actualKey;
       logger.info('AdminService', `Manual cache invalidation: ${authType}`, {
-        originalCredentialId: credentialId,
-        actualKeyUsed: actualKey,
+        originalCredentialId: authType === 'api_key' ? shown : credentialId,
+        actualKeyUsed: shown,
         reason: reason || 'Manual request',
         requestId
       });
-      
+
       return {
         success: true,
-        message: `Cache invalidated for ${authType}: ${actualKey}`,
+        message: `Cache invalidated for ${authType}: ${shown}`,
         invalidated: 1
       };
     } catch (error) {
@@ -5168,7 +4985,7 @@ class AdminService {
         const currentState = currentCredential[0].isActive;
         const newState = req.data.isActive;
 
-        if (newState === true && (await this.rejectIfDeactivated(req, currentCredential[0].email))) return;
+        if (newState === true && (await this.rejectIfDeactivated(req, this.awsOwner(currentCredential[0])))) return;
 
         // Only process if the state is actually changing
         if (currentState !== newState) {
@@ -5268,6 +5085,23 @@ class AdminService {
     });
   }
 
+  /**
+   * An OData DELETE of an API key or AWS credential: its cached validations, the admin's and the
+   * gateways', go once the deletion is committed (nothing goes when it is rolled back). The value
+   * the caches are keyed with is read here, while the row still exists.
+   */
+  async beforeDeleteCredential(req: any): Promise<void> {
+    const ID = req.params?.[0]?.ID ?? req.params?.[0] ?? req.data?.ID;
+    if (!ID) return;
+    if (String(req.target?.name || '').includes('AwsCredentials')) {
+      const row = await cds.run(cds.ql.SELECT.one.from('sap.llm.gateway.admin.AwsCredentials').columns('accessKeyId').where({ ID }));
+      await invalidateCredentials({ accessKeyIds: [row?.accessKeyId] }, 'deleted', `delete-aws-${Date.now()}`);
+    } else {
+      const row = await cds.run(cds.ql.SELECT.one.from('sap.llm.gateway.admin.ApiKeys').columns('key').where({ ID }));
+      await invalidateCredentials({ apiKeys: [row?.key] }, 'deleted', `delete-${Date.now()}`);
+    }
+  }
+
   async afterUpdateAwsCredentials(results: any, req: any): Promise<void> {
     const ID = req.params?.[0] || results?.ID;
     
@@ -5284,17 +5118,11 @@ class AdminService {
       await cds.run(INCREMENT);
     }
 
-    // Same as afterUpdateApiKeys: the never-expires flag changes the validation verdict too.
-    if (req.data && ('expiresAt' in req.data || 'neverExpires' in req.data)) {
+    // Same as afterUpdateApiKeys: the never-expires flag and a new owner change the validation verdict too.
+    if (req.data && ('expiresAt' in req.data || 'neverExpires' in req.data || 'email' in req.data || 'userId' in req.data)) {
       const credentialId = req.params?.[0]?.ID ?? req.params?.[0] ?? results?.ID;
       const rows = await cds.run(cds.ql.SELECT.from('sap.llm.gateway.admin.AwsCredentials').columns('accessKeyId').where({ ID: credentialId }));
-      if (rows.length > 0) {
-        try {
-          await cacheInvalidationService.invalidateAwsCredential(rows[0].accessKeyId, 'manual', `expires-at-update-${Date.now()}`);
-        } catch (error) {
-          logger.warn('AdminService', `Failed to invalidate cache after expiresAt change for AWS credentials ${credentialId}:`, error instanceof Error ? error.message : 'Unknown error');
-        }
-      }
+      if (rows.length > 0) await invalidateCredentials({ accessKeyIds: [rows[0].accessKeyId] }, 'manual', `expires-at-update-${Date.now()}`);
     }
   }
 

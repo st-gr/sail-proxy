@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: sail-proxy admin REST API
-  version: 0.13.0
+  version: 0.13.1
   summary: The admin service's REST routes for the gateway configuration, the cockpit's Grounding screens and the gateway plugins.
   description: |-
     The admin service's REST routes. The cockpit's other data (API keys, users, teams, usage, the Model Library and the configuration editor) is the admin's OData API, described in its own document.

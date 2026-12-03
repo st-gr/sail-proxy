@@ -140,6 +140,12 @@ pnpm test:coverage             # coverage in every package that defines it
 
 Some admin integration suites send HTTP requests to a running admin service. They are declared with `describeLive` from `@libs/test-utils` and run only when `ADMIN_SERVICE_URL` is set; a bare `jest` run skips them, so it never writes rows into a developer's running admin. Do not point `ADMIN_SERVICE_URL` at your own development admin: the suites create and activate test data there.
 
+### Valkey suites and a running stack
+
+The suites that connect to Valkey run against whatever answers on `127.0.0.1:6379`, which may be a developer's running stack. They therefore use keys and channels under `test:` (for example `test:model-list:latest`, an adapter `keyPrefix` of `test:unified-cache:`, the channel `test:config-changed`) and never FLUSH; one named suite, `integration/unifiedValidationCache`, writes short-lived entries for test credentials under the product prefix. `services/gateway/test/valkey-suites-keep-to-test-keys.test.ts` finds every gateway and admin suite that imports iovalkey, ioredis or the distributed cache adapter (plus the named suites that reach Valkey through the product caches) and fails on a FLUSH command, a product literal (`cache-invalidation`, `unified-cache:`, `model-list:`, `sap-llm-gateway:`), a key, prefix or channel constant imported from `src`, a `keyPrefix` that is not a `test:` literal, or a write through a product cache with a Valkey address. Its named exceptions say why each is safe.
+
+A gateway suite that loads the service modules sets its addresses and mode before its imports (for example `GATEWAY_STANDALONE=true`, `UNIFIED_TOKEN_SYSTEM_ENABLED=false`, `VALKEY_URL=redis://127.0.0.1:1`, `ADMIN_SERVICE_URL=http://127.0.0.1:1`). Deleting the variables is not enough: `dotenv.config()` fills unset variables from the `.env` of the working directory, which may name a live Valkey or admin. `admin-routes-no-browser.test.ts` asserts that it loaded with exactly these values.
+
 ## How CI Runs the Tests
 
 `pnpm run ci` (`node ci/preflight.js && node ci/ci-pipeline.js`) runs the whole pipeline locally; `.github/workflows/ci.yml` runs the same pipeline on GitHub. The phases are those of `ci/ci-pipeline.js`; `ci/CI_PIPELINE.md` describes each in detail:

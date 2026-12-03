@@ -1,6 +1,7 @@
 import * as express from 'express';
 import * as awsApiKeysController from '../controllers/awsApiKeysController';
 import { gatewayStandaloneOnlyAuth } from '../middlewares/gatewayServiceAuth';
+import { noBrowserRequests } from '../middlewares/noBrowserRequests';
 import { nulByteParamGuard } from '../middlewares/nulByteGuard';
 
 const router: express.Router = express.Router();
@@ -10,6 +11,9 @@ const router: express.Router = express.Router();
 // path, which runs before Express has populated req.params at all. See
 // src/middlewares/nulByteGuard.ts for why this is needed.
 router.param('accessKeyId', nulByteParamGuard);
+
+// No web page may use these routes (they have no authentication in standalone mode)
+router.use(noBrowserRequests);
 
 // Apply standalone-only authentication middleware
 router.use(gatewayStandaloneOnlyAuth);

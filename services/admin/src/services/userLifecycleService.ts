@@ -8,7 +8,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { getDefaultLogger } from '@libs/logger';
 import { getUser, touch, USERS, DbLike } from './usersService';
-import { invalidateForEmails } from './credentialInvalidation';
+import { invalidateForEmails, awsOwnedBy } from './credentialInvalidation';
 import { publish } from './userQuotaService';
 import { recordAuditEvent } from './auditEventService';
 
@@ -61,7 +61,8 @@ export async function deactivate(db: DbLike, email: string, ctx: LifecycleContex
   const now = new Date();
   await db.run(UPDATE(USERS).set({ status: 'deactivated', statusChangedAt: now, statusChangedBy: ctx.actor, statusReason: ctx.reason ?? null }).where({ email }));
   const lockedApiKeys = Number(await db.run(UPDATE(KEYS).set({ isActive: false, lockedByUserDeactivation: true }).where({ email, isActive: true }))) || 0;
-  const lockedAwsCredentials = Number(await db.run(UPDATE(AWS).set({ isActive: false, lockedByUserDeactivation: true }).where({ email, isActive: true }))) || 0;
+  // An AWS credential's owner is its e-mail, else (older rows) its userId: the validation's identity
+  const lockedAwsCredentials = Number(await db.run(UPDATE(AWS).set({ isActive: false, lockedByUserDeactivation: true }).where(...awsOwnedBy([email])).and({ isActive: true }))) || 0;
   const cacheInvalidated = await invalidateForEmails(db, [email], 'user_deactivated', { includeInactive: true });
   await publish(db, email);
   const failureNote = cacheInvalidated ? '' : CACHE_INVALIDATION_FAILED_NOTE;
@@ -81,7 +82,7 @@ export async function reactivate(db: DbLike, email: string, ctx: LifecycleContex
   const now = new Date();
   await db.run(UPDATE(USERS).set({ status: 'active', statusChangedAt: now, statusChangedBy: ctx.actor, statusReason: ctx.reason ?? null }).where({ email }));
   const restoredApiKeys = Number(await db.run(UPDATE(KEYS).set({ isActive: true, lockedByUserDeactivation: false }).where({ email, lockedByUserDeactivation: true }))) || 0;
-  const restoredAwsCredentials = Number(await db.run(UPDATE(AWS).set({ isActive: true, lockedByUserDeactivation: false }).where({ email, lockedByUserDeactivation: true }))) || 0;
+  const restoredAwsCredentials = Number(await db.run(UPDATE(AWS).set({ isActive: true, lockedByUserDeactivation: false }).where(...awsOwnedBy([email])).and({ lockedByUserDeactivation: true }))) || 0;
   const cacheInvalidated = await invalidateForEmails(db, [email], 'user_reactivated');
   await publish(db, email);
   const failureNote = cacheInvalidated ? '' : CACHE_INVALIDATION_FAILED_NOTE;

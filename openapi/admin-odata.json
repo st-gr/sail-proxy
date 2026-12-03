@@ -3,7 +3,7 @@
   "info": {
     "title": "sail-proxy admin OData API",
     "description": "OData V4 service behind the admin cockpit (AdminService), generated from the CDS model.",
-    "version": "0.13.0"
+    "version": "0.13.1"
   },
   "x-sap-api-type": "ODATAV4",
   "x-odata-version": "4.01",
@@ -19092,12 +19092,10 @@
                 "properties": {
                   "secret": {
                     "type": "string",
-                    "maxLength": 8000,
                     "nullable": true
                   },
                   "sessionToken": {
                     "type": "string",
-                    "maxLength": 8000,
                     "nullable": true
                   }
                 }

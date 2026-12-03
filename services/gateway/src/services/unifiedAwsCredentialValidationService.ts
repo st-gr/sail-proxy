@@ -98,12 +98,14 @@ export class UnifiedAwsCredentialValidationService {
 
       // Try admin service validation
       let refusedCredentialId: string | undefined;
+      // Taken before the admin is asked: an invalidation processed meanwhile keeps the answer out of the cache.
+      const generation = unifiedValidationCache.validationGeneration();
       if (this.config.enabled) {
         try {
           const adminResult = await this.validateWithAdminService(request, requestId);
           if (adminResult.data) {
             // Cache the result
-            await this.cacheValidationResult(request.accessKeyId, adminResult.data, 'admin_service', 'admin');
+            await this.cacheValidationResult(request.accessKeyId, adminResult.data, 'admin_service', 'admin', generation);
             return this.createSuccessResult(adminResult.data, requestId, startTime, 'admin_service', 'admin');
           }
           refusedCredentialId = adminResult.refusedCredentialId;
@@ -118,7 +120,7 @@ export class UnifiedAwsCredentialValidationService {
             const localResult = await this.validateWithLocalService(request);
             if (localResult) {
               // Cache the fallback result too
-              await this.cacheValidationResult(request.accessKeyId, localResult, 'fallback', 'local');
+              await this.cacheValidationResult(request.accessKeyId, localResult, 'fallback', 'local', generation);
               return this.createSuccessResult(localResult, requestId, startTime, 'local_fallback', 'local');
             }
           }
@@ -310,7 +312,8 @@ export class UnifiedAwsCredentialValidationService {
     accessKeyId: string, 
     data: AwsCredentialValidationData, 
     source: 'admin_service' | 'local_validation' | 'fallback',
-    keySource: AwsKeySource
+    keySource: AwsKeySource,
+    generation?: number
   ): Promise<void> {
     try {
       // Create UnifiedValidationResponse format for caching; keySource travels with the entry so a
@@ -328,7 +331,7 @@ export class UnifiedAwsCredentialValidationService {
       };
       
       // Use unified cache method which handles TTL configuration automatically
-      await unifiedValidationCache.setUnifiedToken(accessKeyId, unifiedResponse, { source });
+      await unifiedValidationCache.setUnifiedToken(accessKeyId, unifiedResponse, { source, generation });
       
       logger.trace('UnifiedAwsCredentialValidationService', 'Cached AWS credential validation result', {
         accessKeyLabel: secretLabel(accessKeyId),

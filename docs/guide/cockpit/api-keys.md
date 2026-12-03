@@ -50,9 +50,8 @@ The standard period is 90 days, unless an administrator has configured a differe
 Expiration (days)** under Platform → Security in the gateway configuration). It applies to API keys
 and AWS credentials alike. When you start creating a key, Expires At is already filled in with that
 standard period, so you can accept it as it stands or, as an administrator, pick another date. A key
-past its expiration date is rejected the next time it is presented on any route, once any cached
-validation for it has lapsed (a few minutes at most); an administrator's changes to a key take effect
-immediately.
+past its expiration date is rejected from its expiration date on, on any route; an administrator's
+changes to a key take effect immediately.
 
 An expiration date can only ever be set forward: a date in the past is rejected ("Expires At must be
 in the future"), on creation and when editing an existing key.

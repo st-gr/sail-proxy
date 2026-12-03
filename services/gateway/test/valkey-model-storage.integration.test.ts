@@ -3,8 +3,9 @@ import Valkey from 'iovalkey';
 
 describe('Model List Valkey Storage Integration', () => {
   let valkeyClient: Valkey;
+  // Test-only keys: whatever Valkey listens here may be a running stack, whose model-list:latest is never touched.
   const TEST_KEY = 'test:model-list:latest';
-  const ACTUAL_KEY = 'model-list:latest';
+  const PRODUCT_NAMED_KEY = 'test:product-name:model-list:latest';
 
   beforeAll(async () => {
     // Connect to Valkey
@@ -21,7 +22,7 @@ describe('Model List Valkey Storage Integration', () => {
 
   afterAll(async () => {
     // Clean up test keys
-    await valkeyClient.del(TEST_KEY);
+    await valkeyClient.del(TEST_KEY, PRODUCT_NAMED_KEY);
     await valkeyClient.quit();
   });
 
@@ -66,11 +67,11 @@ describe('Model List Valkey Storage Integration', () => {
     });
 
     it('should handle missing key gracefully', async () => {
-      const result = await valkeyClient.get('nonexistent:key');
+      const result = await valkeyClient.get('test:nonexistent:key');
       expect(result).toBeNull();
     });
 
-    it('should verify actual model-list:latest key can be set and retrieved', async () => {
+    it('should set and retrieve a key named like the published model list, under the test prefix', async () => {
       const testEvent = {
         eventType: 'model-list-updated',
         timestamp: new Date().toISOString(),
@@ -80,17 +81,17 @@ describe('Model List Valkey Storage Integration', () => {
         configurationReceived: false
       };
 
-      // Use actual key name
-      await valkeyClient.set(ACTUAL_KEY, JSON.stringify(testEvent), 'EX', 10);
+      // The product's key name, under the test prefix
+      await valkeyClient.set(PRODUCT_NAMED_KEY, JSON.stringify(testEvent), 'EX', 10);
 
-      const retrieved = await valkeyClient.get(ACTUAL_KEY);
+      const retrieved = await valkeyClient.get(PRODUCT_NAMED_KEY);
       expect(retrieved).not.toBeNull();
 
       const parsed = JSON.parse(retrieved!);
       expect(parsed.models).toHaveLength(1);
 
       // Clean up
-      await valkeyClient.del(ACTUAL_KEY);
+      await valkeyClient.del(PRODUCT_NAMED_KEY);
     });
 
     it('should handle TTL expiration', async () => {

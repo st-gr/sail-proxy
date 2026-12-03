@@ -42,12 +42,14 @@ The gateway's own administration routes are listed under [API endpoints](/refere
 
 | Routes | Standalone CLI | Docker and Kyma |
 |---|---|---|
-| `/api/admin/api-keys`, `/aws/api-keys` | Served, no credential checked | `403`; manage keys in the Admin Cockpit |
-| `/api/admin/api-config` | Served, no credential checked | Requires the admin service's key |
-| `/api/admin/connections` | Served, no credential checked | Requires the admin service's key |
+| `/api/admin/api-keys`, `/aws/api-keys` | Served without a credential to a request addressed to `localhost`, `127.0.0.1` or `[::1]`; a browser request is refused | `403`; manage keys in the Admin Cockpit |
+| `/api/admin/api-config` | Served without a credential to a request addressed to `localhost`, `127.0.0.1` or `[::1]`; a browser request is refused | Requires the admin service's key; a browser request is refused |
+| `/api/admin/connections` | Served without a credential to a request addressed to `localhost`, `127.0.0.1` or `[::1]`; a browser request is refused | Requires the admin service's key; a browser request is refused |
 | `/api/admin/deployments`, `/api/admin/grounding` | Not mounted | Requires the admin service's key |
 
 The gateway runs standalone when `GATEWAY_STANDALONE` is `true`, or when any of `UNIFIED_TOKEN_SYSTEM_ENABLED=true`, `VALKEY_URL` and `ADMIN_SERVICE_URL` is missing ([Environment variables](/reference/environment-variables#unified-authentication-system)). Because the standalone administration endpoints check no credential, anyone who can reach the gateway's port can create keys and change its configuration; keep a standalone gateway on a host and port only you can reach.
+
+These routes are for the CLI. A request that a browser page sends is refused with `403` (`{"error": "origin_not_allowed", "message": "This route does not answer browser requests"}`) and gets no CORS headers: one with an `Origin` header, one whose `Sec-Fetch-Site` header is anything but `none`, and, standalone, one whose `Host` is not `localhost`, `127.0.0.1` or `[::1]` (a page reached through DNS rebinding). Opening one of these addresses yourself in the browser (`Sec-Fetch-Site: none`) is still answered, standalone under one of these three host names only.
 
 ### API keys (standalone)
 

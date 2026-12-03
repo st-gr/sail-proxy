@@ -82,6 +82,7 @@ service ValidationService {
       name: String(100);
       email: String(255);
       lastUsed: Timestamp;
+      expiresAt: Timestamp; // null when the key never expires
     };
     // Performance metrics
     cacheHit: Boolean;
@@ -107,6 +108,9 @@ service ValidationService {
       requestsPerMinute: Integer;
       requestsPerHour: Integer;
       requestsPerDay: Integer;
+    };
+    metadata: {
+      expiresAt: Timestamp; // null when the key never expires
     };
   };
 
@@ -281,7 +285,7 @@ service ValidationService {
       metadata: {
         lastUsed: Timestamp;
         isActive: Boolean;
-        expiresAt: Timestamp; // For AWS credentials
+        expiresAt: Timestamp; // The credential's expiry; null when it never expires
       };
     };
     auditInfo: {

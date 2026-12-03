@@ -46,9 +46,8 @@ administrators; **Copy Credentials** copies them.
 - **Delete**: remove the credential; the usage it produced stays on record and keeps counting
   against the owner's quota.
 
-A credential past its expiration date is rejected the next time it is presented on any route, once
-any cached validation for it has lapsed (a few minutes at most); an administrator's changes take
-effect immediately.
+A credential past its expiration date is rejected from its expiration date on, on any route; an
+administrator's changes take effect immediately.
 
 **Never Expires**: as with API keys, an administrator can mark a credential as never expiring. The
 flag clears Expires At and shows it read-only, the credential is never rejected for age, and a

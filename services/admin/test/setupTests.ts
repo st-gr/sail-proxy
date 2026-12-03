@@ -4,6 +4,14 @@ import { getAdminServiceUrl, getGatewayUrl, pinEphemeralServersToLoopback } from
 // Ephemeral test servers bind 127.0.0.1, where their clients dial (libs/test-utils/src/loopback-listen.ts).
 pinEphemeralServersToLoopback();
 
+// An in-process admin (cds.test) never reaches a live Valkey. cds copies services/admin/.env into process.env
+// when a suite boots (only keys not set yet), and in CI that file names the Phase 5 Valkey: the boot then
+// loaded the running gateway's model-list:latest into the suite's in-memory LibraryModels (89 live models in
+// a suite that seeds 3) and subscribed to the stack's streams. Set here, before any suite's module code, so
+// the .env value never applies; an empty URL is "no Valkey" everywhere in the admin. A suite that needs a
+// Valkey sets VALKEY_URL itself.
+process.env.VALKEY_URL = '';
+
 // Increase timeout for CAP operations
 jest.setTimeout(30000);
 

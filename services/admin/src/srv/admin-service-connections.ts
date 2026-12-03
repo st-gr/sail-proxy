@@ -26,6 +26,7 @@ import { announceAtBoot } from '../services/changeMarker';
 import { isUniqueViolation } from '../utils/dbErrors';
 import * as gatewayConnections from '../services/gatewayConnectionsClient';
 import { getDefaultLogger } from '@libs/logger';
+import { hideSecretParamErrors, SecretParam } from '../utils/secretParamErrors';
 
 const cds = require('@sap/cds');
 const logger = getDefaultLogger();
@@ -52,6 +53,30 @@ export const keyId = (req: any): string => {
   const where = (req.query?.DELETE?.from ?? req.query?.UPDATE?.entity)?.ref?.[0]?.where;
   return Array.isArray(where) && where[0]?.ref?.[0] === 'ID' && where[1] === '=' ? where[2]?.val : undefined as any;
 };
+/**
+ * A write that names no single row by its key would skip every rule here and touch any number of rows. No
+ * OData request and no caller sends one: it is a programming error, refused and logged. True when refused.
+ */
+function refuseWithoutKey(req: any, id: unknown): boolean {
+  if (typeof id === 'string' && id !== '') return false;
+  logger.error('Connections', `Refused a ${req.event} of ${req.target?.name ?? 'a Connections entity'} without a key`);
+  req.reject({ status: 500, code: 'key_required', message: 'Connections and their models are changed and deleted by their key only.' });
+  return true;
+}
+
+/** UPSERT would write past the create and update rules; nothing sends one. */
+function refuseUpsert(req: any): void {
+  logger.error('Connections', `Refused an UPSERT of ${req.target?.name ?? 'a Connections entity'}`);
+  req.reject({ status: 500, code: 'upsert_not_supported', message: 'Connections, their models and SAP AI Core tenants are not written with UPSERT.' });
+}
+
+/** The two parameters of setCredential that carry a secret, and the most either may hold. */
+const MAX_SECRET = 8000;
+export const CONNECTION_SECRET_PARAMS: SecretParam[] = [
+  { entity: 'AdminService.ProviderConnections', action: 'setCredential', param: 'secret', message: 'The secret must be text.' },
+  { entity: 'AdminService.ProviderConnections', action: 'setCredential', param: 'sessionToken', message: 'The session token must be text.' },
+];
+
 export const audit = (req: any, action: string, resourceId: string, severity: AuditEventInput['severity'] = 'medium'): AuditEventInput => ({
   actorId: actor(req), actorType: 'admin_user', action, resourceType: 'ProviderConnection', resourceId,
   outcome: 'success', severity, ...clientContext(req)
@@ -238,8 +263,10 @@ export function registerConnectionHandlers(service: any): void {
     return row;
   });
 
+  service.before('UPSERT', ['ProviderConnections', 'ConnectionModels', 'SapTenants'], refuseUpsert);
+
   service.before('UPDATE', 'ProviderConnections', async (req: any) => {
-    if (refuseDeepModels(req)) return;
+    if (refuseDeepModels(req) || refuseWithoutKey(req, keyId(req))) return;
     stripServerFields(req.data, CONNECTION_SERVER_FIELDS);
     const existing = await cds.run(cds.ql.SELECT.one.from(CONNECTIONS).where({ ID: keyId(req) }));
     if (!existing) return; // the generic handler answers 404
@@ -283,10 +310,14 @@ export function registerConnectionHandlers(service: any): void {
 
   service.on(['setCredential', 'clearCredential', 'testConnection', 'fetchModels', 'addModel', 'activate', 'deactivate'], 'ProviderConnections.drafts', (req: any) => { refuseDraftKey(req); });
 
+  // A wrongly typed secret or session token is refused by cds before setCredential runs: with a fixed text.
+  service.on('error', (err: any) => { hideSecretParamErrors(err, CONNECTION_SECRET_PARAMS); });
+
   // The credential is no composition child (so no read can expand it): it goes with its connection here.
   // Its models go with it, one by one through the service so each is audited and its price closed.
   service.before('DELETE', 'ProviderConnections', async (req: any) => {
     const id = keyId(req);
+    if (refuseWithoutKey(req, id)) return;
     const target = await cds.run(cds.ql.SELECT.one.from(CONNECTIONS).columns('providerType', 'isActive').where({ ID: id }));
     if (target?.providerType === SAP && target.isActive) {
       req.reject({ status: 409, code: 'connection_active', message: 'this SAP AI Core connection is the active SAP target; deactivate it first' }); return;
@@ -341,6 +372,7 @@ export function registerConnectionHandlers(service: any): void {
   });
 
   service.before('UPDATE', 'ConnectionModels', async (req: any) => {
+    if (refuseWithoutKey(req, keyId(req))) return;
     stripServerFields(req.data, MODEL_SERVER_FIELDS);
     const existing = await cds.run(cds.ql.SELECT.one.from(CONNECTION_MODELS).where({ ID: keyId(req) }));
     if (!existing) return;
@@ -355,6 +387,7 @@ export function registerConnectionHandlers(service: any): void {
   });
 
   service.before('DELETE', 'ConnectionModels', async (req: any) => {
+    if (refuseWithoutKey(req, keyId(req))) return;
     const model = await cds.run(cds.ql.SELECT.one.from(CONNECTION_MODELS).columns('modelId').where({ ID: keyId(req) }));
     if (model) await closeListPrices([model.modelId]);
   });
@@ -404,6 +437,13 @@ export function registerConnectionHandlers(service: any): void {
     // Each refusal carries a code: the cockpit's credential dialog shows its own text for it.
     const connection = await cds.run(cds.ql.SELECT.one.from(CONNECTIONS).columns('ID', 'name', 'providerType', 'authMode', 'productive', 'priceRegion', 'isActive', 'tenantId').where({ ID: id }));
     if (!connection) { req.reject({ status: 404, code: 'connection_not_found', message: 'connection not found' }); return; }
+    // The length is checked here, never repeated: the parameters are LargeString for that reason.
+    if (typeof req.data.secret === 'string' && req.data.secret.length > MAX_SECRET) {
+      req.reject({ status: 400, code: 'secret_too_long', message: `The secret is longer than ${MAX_SECRET} characters.` }); return;
+    }
+    if (typeof req.data.sessionToken === 'string' && req.data.sessionToken.length > MAX_SECRET) {
+      req.reject({ status: 400, code: 'secret_too_long', message: `The session token is longer than ${MAX_SECRET} characters.` }); return;
+    }
     const secret = typeof req.data.secret === 'string' ? req.data.secret.trim() : '';
     if (!secret) { req.reject({ status: 400, code: 'secret_required', message: 'secret is required' }); return; }
     const sessionToken = typeof req.data.sessionToken === 'string' && req.data.sessionToken.trim() ? req.data.sessionToken.trim() : undefined;

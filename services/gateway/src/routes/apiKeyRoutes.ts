@@ -1,6 +1,7 @@
 import * as express from 'express';
 import * as apiKeyController from '../controllers/apiKeyController';
 import { gatewayStandaloneOnlyAuth } from '../middlewares/gatewayServiceAuth';
+import { noBrowserRequests } from '../middlewares/noBrowserRequests';
 import { nulByteParamGuard } from '../middlewares/nulByteGuard';
 
 const router: express.Router = express.Router();
@@ -11,6 +12,9 @@ const router: express.Router = express.Router();
 // src/middlewares/nulByteGuard.ts for why this is needed.
 router.param('key', nulByteParamGuard);
 router.param('id', nulByteParamGuard);
+
+// No web page may use these routes (they have no authentication in standalone mode)
+router.use(noBrowserRequests);
 
 // Apply standalone-only authentication middleware
 router.use(gatewayStandaloneOnlyAuth);

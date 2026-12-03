@@ -580,11 +580,12 @@ if (require.main === module) {
       // Global error handler for JSON parsing errors
       app.use((error, req, res, next) => {
         if (error instanceof SyntaxError && error.status === 400 && 'body' in error) {
+          // Never a part of the body: a hand-built call may carry a credential, and the parser's message quotes
+          // a piece of the body too. The path (without the query), the method and the body's length only.
           logger.warn('Server', 'Malformed JSON request detected and handled gracefully', {
-            url: req.url,
+            path: req.path,
             method: req.method,
-            error: error.message,
-            body: error.body?.substring(0, 100) // Log first 100 chars for debugging
+            bodyLength: typeof error.body === 'string' ? Buffer.byteLength(error.body) : null
           });
           
           return res.status(400).json({

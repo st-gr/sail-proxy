@@ -44,6 +44,8 @@ export const CREDENTIAL_ERROR_KEYS: Readonly<Record<string, string>> = {
     secret_required: "credential.required",
     session_token_not_applicable: "credential.error.sessionTokenNotApplicable",
     connection_not_found: "credential.error.notFound",
+    // the secret or the session token is longer than 8000 characters (400)
+    secret_too_long: "credential.error.tooLong",
     // sap-ai-core: the server's parser message (it names a field, never a value) is shown as the detail
     service_key_invalid: "serviceKey.error.invalid",
     // sap-ai-core: the active connection takes a rotated key of its own tenant only
@@ -73,7 +75,7 @@ export function activationErrorKey(e: unknown): string | null {
     return errorKey(e, ACTIVATION_ERROR_KEYS);
 }
 
-/** The longest service key the setCredential action takes (its secret parameter is a String(8000)). */
+/** The longest service key the setCredential action takes (its secret parameter is a LargeString; the handler refuses more than 8000 characters, secret_too_long). */
 export const SERVICE_KEY_MAX_LENGTH = 8000;
 
 /** The service key to send: the pasted text, else the file's, trimmed; null when there is none. */

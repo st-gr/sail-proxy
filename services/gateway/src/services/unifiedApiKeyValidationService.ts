@@ -90,13 +90,15 @@ export class UnifiedApiKeyValidationService {
 
       // Try admin service validation
       let refusedCredentialId: string | undefined;
+      // Taken before the admin is asked: an invalidation processed meanwhile keeps the answer out of the cache.
+      const generation = unifiedValidationCache.validationGeneration();
       if (this.config.enabled) {
         try {
           const adminResult = await this.validateWithAdminService(request, requestId);
           refusedCredentialId = adminResult?.valid ? undefined : adminResult?.error?.credentialId;
           if (adminResult?.valid) {
             // Cache the result
-            await this.cacheValidationResult(request.apiKey, adminResult);
+            await this.cacheValidationResult(request.apiKey, adminResult, 'admin_service', generation);
             return this.createSuccessResult(adminResult, requestId, startTime, 'admin_service');
           }
         } catch (adminError) {
@@ -113,7 +115,7 @@ export class UnifiedApiKeyValidationService {
         if (localResult) {
           // Cache fallback result with shorter TTL
           if (this.config.enabled) {
-            await this.cacheValidationResult(request.apiKey, localResult, 'fallback');
+            await this.cacheValidationResult(request.apiKey, localResult, 'fallback', generation);
           }
           return this.createSuccessResult(localResult, requestId, startTime, 'local_fallback');
         }
@@ -285,11 +287,12 @@ export class UnifiedApiKeyValidationService {
    */
   private async cacheValidationResult(
     apiKey: string, 
-    result: UnifiedValidationResponse, 
-    source: 'admin_service' | 'fallback' = 'admin_service'
+    result: UnifiedValidationResponse,
+    source: 'admin_service' | 'fallback' = 'admin_service',
+    generation?: number
   ): Promise<void> {
     try {
-      await unifiedValidationCache.setUnifiedToken(apiKey, result, { source });
+      await unifiedValidationCache.setUnifiedToken(apiKey, result, { source, generation });
     } catch (error) {
       logger.warn('UnifiedApiKeyValidationService', 'Failed to cache validation result', {
         error: error instanceof Error ? error.message : String(error)

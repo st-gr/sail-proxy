@@ -17,7 +17,7 @@ overrides:
   serve-static: 1.16.2
   tmp: 0.2.4
   got: '>=11.8.5'
-  tar: '>=7.5.21 <8.0.0'
+  tar: '>=7.5.24 <8.0.0'
   js-yaml: '>=4.3.2 <5.0.0'
   '@ui5/project': '>=4.0.17 <4.0.19'
   handlebars: '>=4.7.10 <5.0.0'
@@ -25,7 +25,7 @@ overrides:
   proxy-addr: '>=2.0.8 <3.0.0'
   lodash: '>=4.17.23 <5.0.0'
   underscore: '>=1.13.8 <2.0.0'
-  ws: '>=8.20.1 <9.0.0'
+  ws: '>=8.23.0 <9.0.0'
   flatted: '>=3.4.2 <4.0.0'
   undici: '>=6.29.1 <7.0.0'
   minimatch: '>=10.2.3'
@@ -65,6 +65,8 @@ overrides:
   diff@4: '>=4.0.4 <5.0.0'
   glob@10: '>=10.5.0 <11.0.0'
   markdown-it@14: '>=14.3.3 <15.0.0'
+  cross-spawn@6: '>=6.0.10 <7.0.0'
+  cross-spawn@7: '>=7.1.2 <8.0.0'
 
 importers:
 
@@ -286,23 +288,23 @@ importers:
         specifier: 24.43.1
         version: 24.43.1(typescript@5.9.3)
       ws:
-        specifier: '>=8.20.1 <9.0.0'
-        version: 8.21.0
+        specifier: '>=8.23.0 <9.0.0'
+        version: 8.23.1
 
   services/admin:
     dependencies:
       '@cap-js/postgres':
         specifier: 1.14.2
-        version: 1.14.2(@sap/cds-dk@8.9.11(@eslint/js@9.39.1)(tar@7.5.22))(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
+        version: 1.14.2(@sap/cds-dk@8.9.11(@eslint/js@9.39.1)(tar@7.5.24))(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
       '@cap-js/sqlite':
         specifier: 2.0.4
-        version: 2.0.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
+        version: 2.0.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
       '@sap/cds':
         specifier: ^8
-        version: 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+        version: 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       '@sap/cds-hana':
         specifier: ^2
-        version: 2.1.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
+        version: 2.1.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
       '@sap/xssec':
         specifier: ^4.8.0
         version: 4.11.2
@@ -363,16 +365,16 @@ importers:
         version: 7.28.5(@babel/core@7.29.7)
       '@cap-js/cds-types':
         specifier: ^0.6.0
-        version: 0.6.5(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
+        version: 0.6.5(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
       '@cap-js/openapi':
         specifier: 1.2.3
-        version: 1.2.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
+        version: 1.2.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
       '@sap-llm-gateway/test-utils':
         specifier: workspace:*
         version: link:../../libs/test-utils
       '@sap/cds-dk':
         specifier: ^8
-        version: 8.9.11(@eslint/js@9.39.1)(tar@7.5.22)
+        version: 8.9.11(@eslint/js@9.39.1)(tar@7.5.24)
       '@sap/ux-ui5-tooling':
         specifier: ^1.32.0
         version: 1.32.0
@@ -414,7 +416,7 @@ importers:
         version: 8.47.0(eslint@9.39.1)(typescript@5.9.3)
       cds-plugin-ui5:
         specifier: ^0.17.4
-        version: 0.17.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))(@ui5/builder@4.3.2)(express@4.22.0)
+        version: 0.17.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))(@ui5/builder@4.3.2)(express@4.22.0)
       cpy-cli:
         specifier: ^5.0.0
         version: 5.0.0
@@ -788,8 +790,8 @@ importers:
         specifier: 1.20.9
         version: 1.20.9
       cross-spawn:
-        specifier: ^7.0.5
-        version: 7.0.6
+        specifier: '>=7.1.2 <8.0.0'
+        version: 7.1.2
       dotenv:
         specifier: ^16.3.1
         version: 16.6.1
@@ -833,8 +835,8 @@ importers:
         specifier: ^3.17.0
         version: 3.18.3
       ws:
-        specifier: '>=8.20.1 <9.0.0'
-        version: 8.21.0
+        specifier: '>=8.23.0 <9.0.0'
+        version: 8.23.1
     devDependencies:
       '@jest/globals':
         specifier: ^29.0.0
@@ -3237,7 +3239,7 @@ packages:
     peerDependencies:
       '@eslint/js': ^9
       express: 4.22.0
-      tar: '>=7.5.21 <8.0.0'
+      tar: '>=7.5.24 <8.0.0'
     peerDependenciesMeta:
       express:
         optional: true
@@ -4597,12 +4599,12 @@ packages:
     engines: {node: '>=10.14', npm: '>=6', yarn: '>=1'}
     hasBin: true
 
-  cross-spawn@6.0.6:
-    resolution: {integrity: sha512-VqCUuhcd1iB+dsv8gxPttb5iZh/D0iubSP21g36KXdEuf6I5JiioesUVjpCdHV9MZRUfVFlvwtIUyPfxo5trtw==}
+  cross-spawn@6.0.10:
+    resolution: {integrity: sha512-mnRI2snHxN8nPvnqtsrVOngbIkcUnyary9aVcA7+tlvMDPRMo0Uo5zqrQl6AvuIdzlbiXGyOTvQ+meGTYaTi4A==}
     engines: {node: '>=4.8'}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   css-select@5.2.2:
@@ -7515,8 +7517,8 @@ packages:
   tar-stream@3.2.1:
     resolution: {integrity: sha512-nqsEO8zLZJvrOMdEwkA0QdCLFbetHMn95Zqu4fKwX+hkaTWJPZZOrxx/PwtxoK0MMGQmBQNRW3CPs8IFYQz4cQ==}
 
-  tar@7.5.22:
-    resolution: {integrity: sha512-MFO/QzvtAOmJbkhOaCTvbGcFN9L9b+JunIsDwaKljSOdcLMea3NJ1k9Usz/rjdfSXTq4dfzfeS7W4p4YOAAHeA==}
+  tar@7.5.24:
+    resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
 
   teex@1.0.1:
@@ -8038,8 +8040,8 @@ packages:
     resolution: {integrity: sha512-7KxauUdBmSdWnmpaGFg+ppNjKF8uNLry8LyzjauQDOVONfFLNKrKvQOxZ/VuTIcS/gge/YNahf5RIIQWTSarlg==}
     engines: {node: ^12.13.0 || ^14.15.0 || >=16.0.0}
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -9677,39 +9679,39 @@ snapshots:
 
   '@bcoe/v8-coverage@0.2.3': {}
 
-  '@cap-js/asyncapi@1.0.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))':
+  '@cap-js/asyncapi@1.0.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))':
     dependencies:
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
 
-  '@cap-js/cds-types@0.6.5(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))':
+  '@cap-js/cds-types@0.6.5(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))':
     dependencies:
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       '@types/express': 4.17.23
 
-  '@cap-js/db-service@2.6.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))':
+  '@cap-js/db-service@2.6.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))':
     dependencies:
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       generic-pool: 3.9.0
 
-  '@cap-js/openapi@1.2.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))':
+  '@cap-js/openapi@1.2.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))':
     dependencies:
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       pluralize: 8.0.0
 
-  '@cap-js/postgres@1.14.2(@sap/cds-dk@8.9.11(@eslint/js@9.39.1)(tar@7.5.22))(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))':
+  '@cap-js/postgres@1.14.2(@sap/cds-dk@8.9.11(@eslint/js@9.39.1)(tar@7.5.24))(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))':
     dependencies:
-      '@cap-js/db-service': 2.6.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@cap-js/db-service': 2.6.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       pg: 8.16.3
     optionalDependencies:
-      '@sap/cds-dk': 8.9.11(@eslint/js@9.39.1)(tar@7.5.22)
+      '@sap/cds-dk': 8.9.11(@eslint/js@9.39.1)(tar@7.5.24)
     transitivePeerDependencies:
       - pg-native
 
-  '@cap-js/sqlite@2.0.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))':
+  '@cap-js/sqlite@2.0.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))':
     dependencies:
-      '@cap-js/db-service': 2.6.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@cap-js/db-service': 2.6.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       better-sqlite3: 12.4.6
 
   '@colors/colors@1.6.0': {}
@@ -10098,7 +10100,7 @@ snapshots:
 
   '@isaacs/fs-minipass@4.0.1':
     dependencies:
-      minipass: 7.1.2
+      minipass: 7.1.3
 
   '@istanbuljs/load-nyc-config@1.1.0':
     dependencies:
@@ -10438,7 +10440,7 @@ snapshots:
       npmlog: 5.0.1
       rimraf: 3.0.2
       semver: 7.8.6
-      tar: 7.5.22
+      tar: 7.5.24
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -10721,14 +10723,14 @@ snapshots:
     dependencies:
       antlr4: 4.9.3
 
-  '@sap/cds-dk@8.9.11(@eslint/js@9.39.1)(tar@7.5.22)':
+  '@sap/cds-dk@8.9.11(@eslint/js@9.39.1)(tar@7.5.24)':
     dependencies:
-      '@cap-js/asyncapi': 1.0.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
-      '@cap-js/openapi': 1.2.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@cap-js/asyncapi': 1.0.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
+      '@cap-js/openapi': 1.2.3(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       '@sap/cds-foss': 5.0.1
       '@sap/cds-mtxs': 2.7.7(hdb@0.19.12)
-      '@sap/eslint-plugin-cds': 3.2.0(@eslint/js@9.39.1)(eslint@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@sap/eslint-plugin-cds': 3.2.0(@eslint/js@9.39.1)(eslint@9.39.1)(express@4.22.0)(tar@7.5.24)
       '@sap/hdi-deploy': 5.5.1(hdb@0.19.12)
       axios: 1.20.0
       eslint: 9.39.1
@@ -10737,10 +10739,10 @@ snapshots:
       livereload-js: 4.0.2
       mustache: 4.2.0
       node-watch: 0.7.4
-      ws: 8.21.0
+      ws: 8.23.1
       xml-js: 1.6.11
     optionalDependencies:
-      '@cap-js/sqlite': 2.0.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))
+      '@cap-js/sqlite': 2.0.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))
     transitivePeerDependencies:
       - '@eslint/js'
       - '@sap/hana-client'
@@ -10751,9 +10753,9 @@ snapshots:
       - tar
       - utf-8-validate
 
-  '@sap/cds-fiori@1.4.1(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))(express@4.22.0)':
+  '@sap/cds-fiori@1.4.1(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))(express@4.22.0)':
     dependencies:
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       express: 4.22.0
 
   '@sap/cds-foss@5.0.1':
@@ -10763,9 +10765,9 @@ snapshots:
       xmlbuilder: 15.1.1
       yaml: 2.9.1
 
-  '@sap/cds-hana@2.1.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))':
+  '@sap/cds-hana@2.1.0(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))':
     dependencies:
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       hdb: 2.26.2
 
   '@sap/cds-mtxs@2.7.7(hdb@0.19.12)':
@@ -10778,19 +10780,19 @@ snapshots:
       - hdb
       - supports-color
 
-  '@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)':
+  '@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)':
     dependencies:
       '@eslint/js': 9.39.1
       '@sap/cds-compiler': 5.9.12
-      '@sap/cds-fiori': 1.4.1(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))(express@4.22.0)
+      '@sap/cds-fiori': 1.4.1(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))(express@4.22.0)
       '@sap/cds-foss': 5.0.1
     optionalDependencies:
       express: 4.22.0
-      tar: 7.5.22
+      tar: 7.5.24
 
-  '@sap/eslint-plugin-cds@3.2.0(@eslint/js@9.39.1)(eslint@9.39.1)(express@4.22.0)(tar@7.5.22)':
+  '@sap/eslint-plugin-cds@3.2.0(@eslint/js@9.39.1)(eslint@9.39.1)(express@4.22.0)(tar@7.5.24)':
     dependencies:
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       eslint: 9.39.1
       semver: 7.8.6
     transitivePeerDependencies:
@@ -12000,7 +12002,7 @@ snapshots:
       promise-inflight: 1.0.1
       rimraf: 3.0.2
       ssri: 8.0.1
-      tar: 7.5.22
+      tar: 7.5.24
       unique-filename: 1.1.1
     transitivePeerDependencies:
       - bluebird
@@ -12018,7 +12020,7 @@ snapshots:
       minipass-pipeline: 1.2.4
       p-map: 7.0.8
       ssri: 12.0.0
-      tar: 7.5.22
+      tar: 7.5.24
       unique-filename: 4.0.0
 
   call-bind-apply-helpers@1.0.2:
@@ -12054,9 +12056,9 @@ snapshots:
 
   ccount@2.0.1: {}
 
-  cds-plugin-ui5@0.17.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22))(@ui5/builder@4.3.2)(express@4.22.0):
+  cds-plugin-ui5@0.17.4(@sap/cds@8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24))(@ui5/builder@4.3.2)(express@4.22.0):
     dependencies:
-      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.22)
+      '@sap/cds': 8.9.7(@eslint/js@9.39.1)(express@4.22.0)(tar@7.5.24)
       '@ui5/fs': 4.0.6
       '@ui5/project': 4.0.17(@ui5/builder@4.3.2)
       '@ui5/server': 4.0.16
@@ -12423,9 +12425,9 @@ snapshots:
 
   cross-env@7.0.3:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
 
-  cross-spawn@6.0.6:
+  cross-spawn@6.0.10:
     dependencies:
       nice-try: 1.0.5
       path-key: 2.0.1
@@ -12433,7 +12435,7 @@ snapshots:
       shebang-command: 1.2.0
       which: 1.3.1
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -12828,7 +12830,7 @@ snapshots:
       '@types/estree': 1.0.8
       ajv: 6.12.6
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@5.5.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
@@ -12891,7 +12893,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -13099,7 +13101,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   form-data@4.0.6:
@@ -14681,7 +14683,7 @@ snapshots:
 
   minizlib@3.1.0:
     dependencies:
-      minipass: 7.1.2
+      minipass: 7.1.3
 
   mitt@3.0.1: {}
 
@@ -14758,7 +14760,7 @@ snapshots:
       nopt: 8.1.0
       proc-log: 5.0.0
       semver: 7.8.6
-      tar: 7.5.22
+      tar: 7.5.24
       tinyglobby: 0.2.17
       which: 5.0.0
     transitivePeerDependencies:
@@ -14774,7 +14776,7 @@ snapshots:
       npmlog: 6.0.2
       rimraf: 3.0.2
       semver: 7.8.6
-      tar: 7.5.22
+      tar: 7.5.24
       which: 2.0.2
     transitivePeerDependencies:
       - bluebird
@@ -14880,7 +14882,7 @@ snapshots:
     dependencies:
       ansi-styles: 3.2.1
       chalk: 2.4.2
-      cross-spawn: 6.0.6
+      cross-spawn: 6.0.10
       memorystream: 0.3.1
       minimatch: 10.2.6
       pidtree: 0.3.1
@@ -15069,7 +15071,7 @@ snapshots:
       promise-retry: 2.0.1
       sigstore: 3.1.0
       ssri: 12.0.0
-      tar: 7.5.22
+      tar: 7.5.24
     transitivePeerDependencies:
       - supports-color
 
@@ -15340,7 +15342,7 @@ snapshots:
       devtools-protocol: 0.0.1608973
       typed-query-selector: 2.12.2
       webdriver-bidi-protocol: 0.4.1
-      ws: 8.21.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -15959,7 +15961,7 @@ snapshots:
       bindings: 1.5.0
       node-addon-api: 7.1.1
       prebuild-install: 7.1.3
-      tar: 7.5.22
+      tar: 7.5.24
     optionalDependencies:
       node-gyp: 8.4.1
     transitivePeerDependencies:
@@ -16173,11 +16175,11 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@7.5.22:
+  tar@7.5.24:
     dependencies:
       '@isaacs/fs-minipass': 4.0.1
       chownr: 3.0.0
-      minipass: 7.1.2
+      minipass: 7.1.3
       minizlib: 3.1.0
       yallist: 5.0.0
 
@@ -16839,7 +16841,7 @@ snapshots:
       imurmurhash: 0.1.4
       signal-exit: 3.0.7
 
-  ws@8.21.0: {}
+  ws@8.23.1: {}
 
   xml-js@1.6.11:
     dependencies:

@@ -27,7 +27,7 @@ jest.mock('../../../src/services/userQuotaService', () => ({
   publish: jest.fn(async (_db: any, email: string) => { published.push(email); return true; })
 }));
 
-const { POST } = cds.test(path.resolve(__dirname, '../../..'));
+const { POST, PATCH } = cds.test(path.resolve(__dirname, '../../..'));
 import * as lifecycle from '../../../src/services/userLifecycleService';
 import * as users from '../../../src/services/usersService';
 import { cacheInvalidationService } from '../../../src/services/cacheInvalidationService';
@@ -95,8 +95,16 @@ describe('deactivate and reactivate', () => {
 
   it('reports a failed cache invalidation without failing the deactivation itself', async () => {
     const { SELECT } = cds.ql;
-    (cacheInvalidationService.bulkInvalidate as jest.Mock).mockRejectedValueOnce(new Error('valkey unreachable'));
-    const r = await lifecycle.deactivate(db, 'lc-user@test.com', CTX);
+    // The affected credentials are read in the deactivation's own transaction; the publish runs after
+    // the commit and is logged there, so what the answer can report is a failed read.
+    const run = db.run.bind(db);
+    const spy = jest.spyOn(db, 'run').mockImplementation((q: any, ...rest: any[]) => {
+      const s = q?.SELECT;
+      const keyRead = s?.from?.ref?.[0] === KEYS && s.columns?.length === 1 && s.columns[0]?.ref?.[0] === 'key';
+      return keyRead ? Promise.reject(new Error('database unreachable')) : run(q, ...rest);
+    });
+    let r: any;
+    try { r = await lifecycle.deactivate(db, 'lc-user@test.com', CTX); } finally { spy.mockRestore(); }
     expect(r).toMatchObject({ status: 'deactivated', lockedApiKeys: 1, lockedAwsCredentials: 1, cacheInvalidated: false });
     const keys = await db.run(SELECT.from(KEYS).columns('ID', 'isActive').where({ ID: 'k-active' }));
     expect(keys[0].isActive).toBe(false);
@@ -121,5 +129,65 @@ describe('deactivate and reactivate', () => {
     const enable = await POST('/odata/v4/admin/enableApiKey', { keyId: 'k-active' }, ADMIN).catch((e: any) => e.response);
     expect(enable.status === 403 || enable.data?.success === false).toBe(true);
     expect(await lifecycle.isDeactivated(db, 'nobody@test.com')).toBe(false);
+  });
+});
+
+// An AWS credential's owner is its e-mail, else its userId (awsOwnedBy, the validation's identity): a row
+// without e-mail belongs to the user its userId names, also for the refusal to enable it.
+describe('an AWS credential known by its userId only', () => {
+  const NO_EMAIL = 'c0000000-0000-4000-8000-00000000e0a1';
+  const ADMIN_OFF = 'c0000000-0000-4000-8000-00000000e0a2';
+  const WITH_EMAIL = 'c0000000-0000-4000-8000-00000000e0a3';
+  const row = async (ID: string) => db.run(cds.ql.SELECT.one.from(AWS).columns('isActive', 'lockedByUserDeactivation').where({ ID }));
+  const refused = (r: any) => r.status === 403 || r.data?.success === false;
+  beforeEach(async () => {
+    await db.run(cds.ql.INSERT.into(AWS).entries([
+      { ID: NO_EMAIL, accessKeyId: 'AKIALCNOEMAIL1', secretHash: 'h', salt: 's', name: 'n', email: null, userId: 'lc-user@test.com', region: 'us-east-1', isActive: true },
+      // disabled by an administrator before the deactivation
+      { ID: ADMIN_OFF, accessKeyId: 'AKIALCNOEMAIL2', secretHash: 'h', salt: 's', name: 'o', email: null, userId: 'lc-user@test.com', region: 'us-east-1', isActive: false },
+      { ID: WITH_EMAIL, accessKeyId: 'AKIALCEMAIL3', secretHash: 'h', salt: 's', name: 'e', email: 'lc-user@test.com', userId: 'lc-user@test.com', region: 'us-east-1', isActive: true },
+    ]));
+    await lifecycle.deactivate(db, 'lc-user@test.com', CTX);
+    expect(await row(NO_EMAIL)).toEqual({ isActive: false, lockedByUserDeactivation: true });
+  });
+
+  it('enableAwsCredentials is refused while its owner is deactivated', async () => {
+    const r = await POST(`/odata/v4/admin/AwsCredentials(ID=${NO_EMAIL},IsActiveEntity=true)/AdminService.enableAwsCredentials`, {}, ADMIN).catch((e: any) => e.response);
+    expect(refused(r)).toBe(true);
+    expect(JSON.stringify(r.data)).toContain('deactivated');
+    expect((await row(NO_EMAIL)).isActive).toBe(false);
+  });
+
+  // The toggle is a draft edit whose Save (draftActivate) runs the active entity's UPDATE rules.
+  async function toggle(ID: string, isActive: unknown): Promise<any> {
+    const entity = (active: boolean) => `/odata/v4/admin/AwsCredentials(ID=${ID},IsActiveEntity=${active})`;
+    await POST(`${entity(true)}/AdminService.draftEdit`, { PreserveChanges: true }, ADMIN);
+    expect((await PATCH(entity(false), { isActive }, ADMIN)).status).toBe(200);
+    const r = await POST(`${entity(false)}/AdminService.draftActivate`, {}, ADMIN).catch((e: any) => e.response);
+    await db.run(cds.ql.DELETE.from('AdminService.AwsCredentials.drafts').where({ ID }));
+    return r;
+  }
+
+  it('the Active toggle cannot enable it: its Save is refused (the cockpit requires an e-mail on a credential it saves)', async () => {
+    for (const isActive of [true, 1]) {
+      expect((await toggle(NO_EMAIL, isActive)).status).toBeGreaterThanOrEqual(400);
+      expect((await row(NO_EMAIL)).isActive).toBe(false);
+    }
+  });
+
+  // The toggle's handler answers the refusal as 500 (pre-existing: it re-raises inside its own try); what counts is that nothing is enabled.
+  // A 1 reaches the Save as true: the draft column stores a real Boolean.
+  it('the Active toggle is refused while the owner is deactivated, also when it says 1 for true', async () => {
+    for (const isActive of [true, 1]) {
+      const r = await toggle(WITH_EMAIL, isActive);
+      expect({ isActive, refused: r.status >= 400 }).toEqual({ isActive, refused: true });
+      expect((await row(WITH_EMAIL)).isActive).toBe(false);
+    }
+  });
+
+  it('after the reactivation, the one the deactivation locked is back and the one an administrator had disabled stays disabled', async () => {
+    await lifecycle.reactivate(db, 'lc-user@test.com', { actor: 'lc-admin@test.com', clientIP: '203.0.113.7' });
+    expect(await row(NO_EMAIL)).toEqual({ isActive: true, lockedByUserDeactivation: false });
+    expect(await row(ADMIN_OFF)).toEqual({ isActive: false, lockedByUserDeactivation: false });
   });
 });

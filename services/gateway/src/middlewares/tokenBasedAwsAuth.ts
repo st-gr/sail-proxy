@@ -4,10 +4,10 @@ import crypto from 'crypto';
 import { 
   ValidationToken, 
   ValidationTokenUtils, 
-  ValidationCache,
   ValidationResponse as TokenValidationResponse 
 } from '../../../../libs/aws-token-validation/validation-token';
 import securityEventEmitter from '../services/securityEventEmitter';
+import { AwsValidationAnswers } from './awsValidationAnswers';
 import { credentialIdentity, resolvedCredentialIdentity } from '../utils/credentialIdentity';
 import { getDefaultLogger } from '@libs/logger';
 import { redactUrl } from '../utils/redactUrl';
@@ -77,14 +77,18 @@ interface AdminServiceConfig {
 }
 
 class TokenBasedAwsAuth {
-  private validationCache: ValidationCache;
+  /** This middleware's own cache of answers: invalidated like the unified cache (awsValidationAnswers.ts). */
+  private answers: AwsValidationAnswers;
   private adminServiceConfig: AdminServiceConfig;
   private fallbackToLocal: boolean;
   private signingKeyProviders: SigningKeyProviders;
 
-  constructor(signingKeyProviders: SigningKeyProviders = { admin: adminSigningKeyProvider, local: localSigningKeyProvider }) {
+  constructor(
+    signingKeyProviders: SigningKeyProviders = { admin: adminSigningKeyProvider, local: localSigningKeyProvider },
+    answers: AwsValidationAnswers = new AwsValidationAnswers(),
+  ) {
     this.signingKeyProviders = signingKeyProviders;
-    this.validationCache = new ValidationCache();
+    this.answers = answers;
     this.adminServiceConfig = {
       baseUrl: process.env.ADMIN_SERVICE_URL || 'http://localhost:4004',
       timeout: parseInt(process.env.ADMIN_SERVICE_TIMEOUT || '5000'),
@@ -140,7 +144,7 @@ class TokenBasedAwsAuth {
       const signatureHash = crypto.createHash('sha256').update(parsed.signature).digest('hex');
       const cacheKey = ValidationTokenUtils.createCacheKey(parsed.accessKeyId, signatureHash);
       
-      let validationResult = this.validationCache.get(cacheKey) as SourcedValidationResponse | null;
+      let validationResult = this.answers.get(cacheKey) as SourcedValidationResponse | null;
       let cacheHit = false;
       // Set when the admin refused a credential that exists (disabled/expired): its row ID.
       let refusedCredentialId: string | undefined;
@@ -180,6 +184,8 @@ class TokenBasedAwsAuth {
             signingScopes: signingScopesFor({ date: parsed.date, region: parsed.region, service: parsed.service })
           };
           
+          // Taken before the admin is asked: an invalidation processed meanwhile keeps the answer out of the cache.
+          const generation = this.answers.currentGeneration();
           const unifiedResult = await unifiedAwsCredentialValidationService.validateAwsCredential(unifiedRequest);
           
           if (unifiedResult.valid && unifiedResult.data) {
@@ -230,9 +236,9 @@ class TokenBasedAwsAuth {
             };
           }
           
-          // Cache the result if valid
+          // Cache the result if valid: 5 minutes, at most until the credential expires
           if (validationResult && validationResult.valid) {
-            this.validationCache.set(cacheKey, validationResult, 300000); // 5 minutes
+            this.answers.set(parsed.accessKeyId, cacheKey, validationResult, generation, unifiedResult.data?.metadata?.expiresAt);
           }
         } catch (error) {
           logger.error('TokenBasedAwsAuth', `Admin service validation failed: ${(error as Error).message}`);
@@ -509,28 +515,29 @@ class TokenBasedAwsAuth {
    * Get cache statistics
    */
   getCacheStats(): any {
-    return this.validationCache.getStats();
+    return this.answers.stats();
   }
 
   /**
    * Clear validation cache
    */
   clearCache(): void {
-    this.validationCache.clear();
+    this.answers.forgetAll();
   }
 
   /**
    * Cleanup resources
    */
   destroy(): void {
-    if (this.validationCache) {
-      this.validationCache.destroy();
-    }
+    this.answers.destroy();
   }
 }
 
+/** The singleton's cache of answers; validationCacheRegistration.ts lets the admin's invalidations reach it. */
+export const awsValidationAnswers = new AwsValidationAnswers();
+
 // Create singleton instance
-const tokenBasedAwsAuth = new TokenBasedAwsAuth();
+const tokenBasedAwsAuth = new TokenBasedAwsAuth(undefined, awsValidationAnswers);
 
 /**
  * Express middleware function

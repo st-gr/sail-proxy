@@ -31,9 +31,9 @@ describe('Unified Validation Cache Integration', () => {
   afterEach(async () => {
     jest.clearAllMocks();
     // Close Redis connections to prevent handle leaks
-    if (cache && (cache as any).distributedAdapter) {
+    if (cache && (cache as any).valkeyAdapter) {
       try {
-        await (cache as any).distributedAdapter.disconnect();
+        await (cache as any).valkeyAdapter.disconnect();
       } catch (error) {
         // Ignore cleanup errors
       }
@@ -155,9 +155,9 @@ describe('Unified Validation Cache Integration', () => {
       expect(testCache).toBeDefined();
       
       // Clean up test cache
-      if ((testCache as any).distributedAdapter) {
+      if ((testCache as any).valkeyAdapter) {
         try {
-          await (testCache as any).distributedAdapter.disconnect();
+          await (testCache as any).valkeyAdapter.disconnect();
         } catch (error) {
           // Ignore cleanup errors
         }
@@ -193,9 +193,9 @@ describe('Unified Validation Cache Integration', () => {
       expect(result?.valid).toBe(true);
       
       // Clean up test cache (though this one shouldn't have distributed adapter)
-      if ((testCache as any).distributedAdapter) {
+      if ((testCache as any).valkeyAdapter) {
         try {
-          await (testCache as any).distributedAdapter.disconnect();
+          await (testCache as any).valkeyAdapter.disconnect();
         } catch (error) {
           // Ignore cleanup errors
         }

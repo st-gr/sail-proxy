@@ -1,6 +1,6 @@
 {
   "name": "ollama",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Ollama API compatibility server for SAP AI Core proxy",
   "main": "index.js",
   "scripts": {

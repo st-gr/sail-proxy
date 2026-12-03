@@ -85,6 +85,8 @@ The [Quick start](/guide/quick-start#verify-the-installation) has more checks.
 
 Keys and credentials are saved in `apikeys.json` and `aws-credentials.json` in the configuration directory and loaded again whenever the gateway starts.
 
+These commands, like the `connection` commands, use the gateway's local administration routes. Those routes are for the CLI, not for web pages: a request a browser page sends to them is refused, so no page you open can create a key or read your configuration. Opening one of them in the browser yourself, under `localhost`, `127.0.0.1` or `[::1]`, still works.
+
 ### Connections
 
 Connections publish models from your own OpenAI, Azure OpenAI, Anthropic or AWS Bedrock account through the gateway. A model is served under the id `<upstreamModel>--<name>`, for example `gpt-4o-mini--my-openai`.

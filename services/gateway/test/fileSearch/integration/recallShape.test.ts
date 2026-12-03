@@ -305,7 +305,7 @@ d('recall SQL shape: identical to the pre-B1 statement (requires FILE_SEARCH_TES
       // eslint-disable-next-line no-await-in-loop
       await seedChunks(`vs-x-${i}`, 20, 20, [0]);
     }
-    await pool.query('ANALYZE');
+    await fixture.analyze();
   }, 120_000);
 
   afterAll(async () => {

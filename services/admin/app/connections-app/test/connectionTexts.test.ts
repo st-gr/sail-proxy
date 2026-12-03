@@ -48,6 +48,9 @@ describe('connectionTexts', () => {
     expect(credentialErrorKey({ error: { code: 'secret_required' } })).toBe('credential.required');
     expect(credentialErrorKey({ error: { code: 'session_token_not_applicable' } })).toBe('credential.error.sessionTokenNotApplicable');
     expect(credentialErrorKey({ error: { code: 'connection_not_found' } })).toBe('credential.error.notFound');
+    // Either parameter (secret, sessionToken) over 8000 characters: 400 secret_too_long
+    expect(credentialErrorKey({ status: 400, error: { code: 'secret_too_long', message: 'The session token is longer than 8000 characters.' } }))
+      .toBe('credential.error.tooLong');
     for (const other of [{ error: { code: '500' } }, { error: {} }, {}, null, undefined, new Error('x')]) expect(credentialErrorKey(other)).toBeNull();
   });
 

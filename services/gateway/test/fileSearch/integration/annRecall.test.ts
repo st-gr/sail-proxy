@@ -109,7 +109,7 @@ d('approximate vector search (requires FILE_SEARCH_TEST_DSN pointing at pgvector
       /* eslint-enable no-await-in-loop */
       await c.query('SET max_parallel_maintenance_workers = 0');
       await c.query(`CREATE INDEX idx_chunks_hnsw ON vector_store_chunks ${halfvecIndexDefinition(DIM)}`);
-      await c.query('ANALYZE');
+      await fixture.analyze(c);
     } finally {
       c.release();
     }
